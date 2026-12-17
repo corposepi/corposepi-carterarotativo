@@ -963,6 +963,7 @@ function reconstruirDB(){
     const diasVenc = deuda>0 ? Math.max(1,(idxAct-primerVencido)*30+(dia-diaCorte)) : 0;
     const matriculaTotal=hijos.reduce((s,h)=>s+(parseInt(h.matricula)||0),0);
     const matriculaPagada=parseInt(PAGOS["f_"+cc]?.matricula_total)||0;
+    const matriculaCondonada=parseInt(PAGOS["f_"+cc]?.matricula_condonada)||0; // saldo no cobrado (retiros)
     return {
       cc, cedula:cc, tipodoc:f.tipodoc||"CC",
       nombres:f.padre||"", apellidos:"",
@@ -971,7 +972,7 @@ function reconstruirDB(){
       estudiantes:hijos.map(h=>({nombre:h.nom,grado:h.grado,jornada:h.jornada||"",doc:h.doc||"",pension:parseInt(h.pension)||0,pensionFeb:(h.pensionFeb!=null&&h.pensionFeb!=="")?parseInt(h.pensionFeb):null,matricula:parseInt(h.matricula)||0})),
       pension:pensionMensual, cuotas:10, inicio,
       diaVence:f.diaVence||"Día 5", observaciones:f.observaciones||"",
-      matricula:matriculaTotal, matriculaPagada, matriculaSaldo:Math.max(0,matriculaTotal-matriculaPagada),
+      matricula:matriculaTotal, matriculaPagada, matriculaCondonada, matriculaSaldo:Math.max(0,matriculaTotal-matriculaPagada-matriculaCondonada),
       matriculaAcuerdo:f.matriculaAcuerdo||null,
       pagosMes, esperadoPorMes,
       fin:retirado?finMes:null, retirado, finMes,
@@ -1317,9 +1318,11 @@ function rMatriculas(){
       <td style="font-size:11px">${(f.estudiantes||[]).map(e=>e.nombre).join(", ")||"—"}</td>
       <td style="font-weight:600">${fmt(f.matricula||0)}</td>
       <td style="color:var(--ve);font-weight:600">${fmt(f.matriculaPagada||0)}</td>
-      <td style="font-weight:700;color:${s>0?'var(--ro)':'var(--ve)'}">${s>0?fmt(s):'✓ Al día'}</td>
+      <td style="font-weight:700;color:${s>0?'var(--ro)':'var(--ve)'}">${s>0?fmt(s):((f.matriculaCondonada||0)>0?'✖ No cobrado':'✓ Al día')}${(f.matriculaCondonada||0)>0?`<div style="font-size:9px;color:var(--ts);font-weight:400">retiro: ${fmt(f.matriculaCondonada)} no cobrado</div>`:''}</td>
       <td style="font-size:11px;color:var(--ts)">${f.matriculaAcuerdo?.fechaPago||'—'}</td>
-      <td>${s>0?`<button class="ab a-pg" onclick="abrirAbonoMat(${idx})">💰 Abonar</button>`:'<span class="bg bv">✓</span>'}</td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+        ${s>0?`<button class="ab a-pg" onclick="abrirAbonoMat(${idx})">💰 Abonar</button><button class="ab a-dl" onclick="condonarMatricula('${f.cc}')" title="Retiro: no cobrar este saldo">✖ No cobrar (retiro)</button>`:((f.matriculaCondonada||0)>0?`<button class="ab a-ed" onclick="quitarCondonMatricula('${f.cc}')" title="Volver a cobrar la matrícula">↩ Revertir</button>`:'<span class="bg bv">✓</span>')}
+      </div></td>
     </tr>`;}).join("")+'</tbody></table>';
 }
 let matIdx=-1;
@@ -1347,6 +1350,23 @@ function confAbonoMat(){
   fbdb.ref().update(updates)
     .then(()=>{c("ov-mat");toast(`✅ Abono de matrícula ${fmt(v)} registrado ☁️`);})
     .catch(e=>toast("⚠ Error: "+e.message));
+}
+// Matrícula no cobrada (retiro de estudiante): saca el saldo de la cartera sin perder el registro
+function condonarMatricula(cc){
+  const f=DB.find(x=>String(x.cc)===String(cc)); if(!f)return;
+  const saldo=f.matriculaSaldo||0; if(saldo<=0){toast("No tiene saldo de matrícula por retirar");return;}
+  if(!confirm(`¿Marcar la matrícula de ${f.nombres} como NO COBRADA por retiro?\n\nSe retira ${fmt(saldo)} de la cartera de Matrícula ${ANIO} (queda el registro, se puede revertir).`))return;
+  const prev=f.matriculaCondonada||0;
+  fbdb.ref(`${NP}/f_${cc}/matricula_condonada`).set(prev+saldo)
+    .then(()=>toast(`✖ Matrícula retirada de cartera (${fmt(saldo)} no cobrado)`))
+    .catch(e=>toast("❌ "+e.message));
+}
+function quitarCondonMatricula(cc){
+  const f=DB.find(x=>String(x.cc)===String(cc)); if(!f)return;
+  if(!confirm(`¿Volver a cobrar la matrícula de ${f.nombres}? (revierte lo no cobrado)`))return;
+  fbdb.ref(`${NP}/f_${cc}/matricula_condonada`).set(null)
+    .then(()=>toast("↩ Matrícula vuelve a la cartera"))
+    .catch(e=>toast("❌ "+e.message));
 }
 
 // ═══════════ FLUJO DE CAJA ═══════════
@@ -2280,9 +2300,10 @@ function derivarFacturas(){
       if(pagado){ const rid="r_"+id; fa.reciboId=rid; R[rid]={id:rid,facturaId:id,cc,nombre,valor:esp,concepto:fa.concepto,fecha:hoy(),medio:"—"}; }
       F[id]=fa;
     }
-    const mt=f.matricula||0;
-    if(mt>0){ const id=`${cc}_m`, pagM=f.matriculaPagada||0, pagadaTot=pagM>=mt;
-      const fa={id,cc,nombre,tipo:"matricula",concepto:`Matrícula ${anio}`,valor:mt,estado:pagadaTot?"pagada":"emitida",num:null,numSeq:null,tel:f.celular||"",fechaEmision:hoy(),reciboId:null};
+    const mt=f.matricula||0, cond=f.matriculaCondonada||0, pagM=f.matriculaPagada||0;
+    const mtNeto=Math.max(0, mt-cond);           // matrícula realmente a cobrar (descontando lo no cobrado por retiro)
+    if(mtNeto>0 || pagM>0){ const id=`${cc}_m`, valor=Math.max(mtNeto,pagM), pagadaTot=pagM>=valor;
+      const fa={id,cc,nombre,tipo:"matricula",concepto:`Matrícula ${anio}`,valor,estado:pagadaTot?"pagada":"emitida",num:null,numSeq:null,tel:f.celular||"",fechaEmision:hoy(),reciboId:null};
       if(pagM>0){ const rid="r_"+id; fa.reciboId=rid; R[rid]={id:rid,facturaId:id,cc,nombre,valor:pagM,concepto:(pagadaTot?`Matrícula ${anio}`:`Abono matrícula ${anio}`),fecha:hoy(),medio:"—"}; }
       F[id]=fa;
     }
@@ -2399,9 +2420,9 @@ function estadoAnual(f){
     espTot+=esp; pagTot+=pagMes; pendTot+=pend;
     meses.push({mes:MESES_L[m+1], esp, pag:pagMes, pend});
   }
-  const matTot=f.matricula||0, matPag=f.matriculaPagada||0, matSaldo=Math.max(0,matTot-matPag);
+  const matTot=f.matricula||0, matPag=f.matriculaPagada||0, matCond=f.matriculaCondonada||0, matSaldo=Math.max(0,matTot-matPag-matCond);
   const totalPend=pendTot+matSaldo;
-  return {meses, espTot, pagTot, pendTot, matTot, matPag, matSaldo, totalPend, alDia:(totalPend===0)};
+  return {meses, espTot, pagTot, pendTot, matTot, matPag, matCond, matSaldo, totalPend, alDia:(totalPend===0)};
 }
 function docEstadoCuenta(f){
   const e=estadoAnual(f), nombre=(f.nombres+" "+(f.apellidos||"")).trim();
@@ -2414,7 +2435,8 @@ function docEstadoCuenta(f){
     <table><thead><tr><th>Concepto</th><th style="text-align:right">Esperado</th><th style="text-align:right">Pagado</th><th style="text-align:right">Pendiente</th></tr></thead>
     <tbody>${e.meses.map(r=>`<tr><td>Pensión ${r.mes} ${ANIO}</td><td style="text-align:right">${fmt(r.esp)}</td><td style="text-align:right;color:#15803D">${fmt(r.pag)}</td><td style="text-align:right;color:${r.pend>0?'#B91C1C':'#94A3B8'}">${fmt(r.pend)}</td></tr>`).join("")}
       <tr style="font-weight:800;background:var(--gf)"><td>Subtotal pensiones</td><td style="text-align:right">${fmt(e.espTot)}</td><td style="text-align:right;color:#15803D">${fmt(e.pagTot)}</td><td style="text-align:right;color:${e.pendTot>0?'#B91C1C':'#94A3B8'}">${fmt(e.pendTot)}</td></tr>
-      <tr><td>Matrícula ${ANIO}</td><td style="text-align:right">${fmt(e.matTot)}</td><td style="text-align:right;color:#15803D">${fmt(e.matPag)}</td><td style="text-align:right;color:${e.matSaldo>0?'#B91C1C':'#94A3B8'}">${fmt(e.matSaldo)}</td></tr>
+      <tr><td>Matrícula ${ANIO}</td><td style="text-align:right">${fmt(e.matTot)}</td><td style="text-align:right;color:#15803D">${fmt(e.matPag)}</td><td style="text-align:right;color:${(e.matTot-e.matPag)>0?'#B91C1C':'#94A3B8'}">${fmt(Math.max(0,e.matTot-e.matPag))}</td></tr>
+      ${e.matCond>0?`<tr><td style="color:#64748B;font-size:11px">Matrícula no cobrada (retiro)</td><td></td><td></td><td style="text-align:right;color:#64748B">−${fmt(e.matCond)}</td></tr>`:''}
     </tbody></table>
     <div class="doc-tot">
       <div class="r"><span>Total del año</span><span>${fmt(e.espTot+e.matTot)}</span></div>
