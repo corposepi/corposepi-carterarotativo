@@ -476,6 +476,18 @@ tr:hover td{background:#f7faff}
       <div class="kpis" id="egr-kpis"></div>
       <div class="card">
         <div class="card-h" style="flex-wrap:wrap;gap:8px">
+          <h3>👥 Proveedores / Profes registrados</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn b-o b-sm" onclick="copiarRegLink()">🔗 Copiar link</button>
+            <button class="btn b-o b-sm" onclick="waRegLink()">🟢 WhatsApp</button>
+            <button class="btn b-v b-sm" onclick="abrirTercero()">➕ Agregar proveedor</button>
+          </div>
+        </div>
+        <p style="font-size:11.5px;color:var(--ts);margin:-4px 0 8px">Comparte el link para que cada profe diligencie sus datos — aquí llegan solos. Al crear una cuenta de cobro, pulsa <b>💼 Cobro</b> en el profe y se llena todo (solo pones concepto y valor).</p>
+        <div id="ter-tabla"></div>
+      </div>
+      <div class="card">
+        <div class="card-h" style="flex-wrap:wrap;gap:8px">
           <h3>💼 Cuentas de cobro</h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <select id="egr-flt" onchange="rEgresos()" style="padding:7px;border:1px solid var(--gb);border-radius:8px;font-size:12px">
@@ -974,6 +986,42 @@ tr:hover td{background:#f7faff}
 </div>
 </div>
 
+<!-- MODAL: AGREGAR / EDITAR PROVEEDOR -->
+<div class="ov" id="ov-ter">
+<div class="modal">
+  <div class="mo-h"><h2 id="ter-tit">➕ Agregar proveedor</h2><button class="mo-x" onclick="c('ov-ter')">✕</button></div>
+  <div class="mo-b">
+    <div class="fg c2">
+      <div class="ff"><label>Tipo doc</label><select id="ter-tipodoc"><option>CC</option><option>CE</option><option>NIT</option></select></div>
+      <div class="ff"><label>Documento *</label><input id="ter-doc" placeholder="Sin puntos"></div>
+    </div>
+    <div class="fg c2">
+      <div class="ff"><label>Primer nombre *</label><input id="ter-no1"></div>
+      <div class="ff"><label>Otros nombres</label><input id="ter-no2"></div>
+    </div>
+    <div class="fg c2">
+      <div class="ff"><label>Primer apellido *</label><input id="ter-ap1"></div>
+      <div class="ff"><label>Segundo apellido</label><input id="ter-ap2"></div>
+    </div>
+    <div class="ff"><label>Profesión / título</label><input id="ter-prof" placeholder="Ej. Licenciado(a) en…"></div>
+    <div class="ff"><label>Dirección</label><input id="ter-dir"></div>
+    <div class="fg c2">
+      <div class="ff"><label>Municipio</label><input id="ter-mun" value="Madrid"></div>
+      <div class="ff"><label>Celular</label><input id="ter-tel" placeholder="300..."></div>
+    </div>
+    <div class="fg c2">
+      <div class="ff"><label>Tipo de tercero</label><select id="ter-tipo"><option>Prestación de servicios</option><option>Servicios por horas/días</option><option>Proveedor</option></select></div>
+      <div class="ff"><label>Email</label><input id="ter-email"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:8px 0;color:var(--tx)"><input type="checkbox" id="ter-nodec" checked style="margin-top:2px;width:17px;height:17px"> NO declarante de renta</label>
+  </div>
+  <div class="mo-f">
+    <button class="btn b-o" onclick="c('ov-ter')">Cancelar</button>
+    <button class="btn b-v" onclick="guardarTercero()">✓ Guardar proveedor</button>
+  </div>
+</div>
+</div>
+
 <div class="toast" id="toast">✓</div>
 
 <script>
@@ -1173,7 +1221,7 @@ function ir(id,btn){
   if(id==="matricula")rMatriculas();
   if(id==="factura")rFacturacion();
   if(id==="estados")rEstadosCuenta();
-  if(id==="egresos")rEgresos();
+  if(id==="egresos"){rEgresos();rTerceros();}
   if(id==="msg"){prevMsg();rHistWA();}
   if(id==="flujo")rFlujo();
 }
@@ -2762,22 +2810,81 @@ function copiarDian(id){ const x=getFactura(id); if(!x)return; navigator.clipboa
 function copiarDianTodo(){ const txt=dianLista().filter(x=>!dianHecha(x)).map(dianTexto).join("\n"); if(!txt){toast("No hay pendientes");return;} navigator.clipboard.writeText(txt).then(()=>toast("📋 Pendientes copiados")).catch(()=>toast("⚠ No se pudo copiar")); }
 
 // ═══════════ CUENTAS DE COBRO / EGRESOS (documento soporte) ═══════════
-let CUENTAS={}, EGR_CFG={}; const EGRN='rotativo_v1/egresos_cfg';
+let CUENTAS={}, EGR_CFG={}, TERCEROS={}; const EGRN='rotativo_v1/egresos_cfg';
 function ccLink(id){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"cuenta_cobro.html?id="+id; }
 function abrirCC(){
   g("cc-tit").textContent="➕ Nueva cuenta de cobro";
   ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-periodo","cc-valor","cc-dir"].forEach(x=>g(x).value="");
   g("cc-tipodoc").value="CC"; g("cc-tipo").value="Servicios por horas/días"; g("cc-nodec").checked=true;
-  const seen={}, opts=[];
-  Object.values(CUENTAS).forEach(c=>{ const t=c.tercero||{}; if(t.nombre&&!seen[t.doc]){seen[t.doc]=t; opts.push(`<option value="${(t.nombre||'').replace(/"/g,'&quot;')}">`);} });
-  g("cc-terceros").innerHTML=opts.join(""); window._ccTerceros=seen;
+  const seen=ccTercerosMap();
+  g("cc-terceros").innerHTML=Object.values(seen).map(t=>`<option value="${(t.nombre||'').replace(/"/g,'&quot;')}">`).join("");
+  window._ccTerceros=seen;
   ab("ov-cc");
 }
 function ccAutollenar(){
   const nom=(g("cc-nom").value||"").trim().toLowerCase(), seen=window._ccTerceros||{};
   const t=Object.values(seen).find(x=>(x.nombre||"").toLowerCase()===nom);
-  if(t){ g("cc-doc").value=t.doc||""; g("cc-tipodoc").value=t.tipoDoc||"CC"; g("cc-tipo").value=t.tipo||"Servicios por horas/días"; g("cc-tel").value=t.tel||""; }
+  if(t){ g("cc-doc").value=t.doc||""; g("cc-tipodoc").value=tdCorto(t.tipoDoc); g("cc-tipo").value=t.tipo||"Servicios por horas/días"; g("cc-tel").value=t.tel||""; if(t.direccion)g("cc-dir").value=t.direccion; if(typeof t.noDeclarante==="boolean")g("cc-nodec").checked=t.noDeclarante; }
 }
+// ── Registro de proveedores / terceros ──
+function tdCorto(t){ t=(""+(t||"")).toUpperCase(); if(t.includes("NIT")||t.startsWith("31"))return"NIT"; if(t.includes("EXTRANJER")||t.startsWith("22")||t==="CE")return"CE"; return"CC"; }
+function ccTercerosMap(){
+  const seen={};
+  Object.values(TERCEROS||{}).forEach(t=>{ if(t&&t.doc) seen[t.doc]={nombre:t.nombre,doc:t.doc,tipoDoc:t.tipoDoc,tipo:t.tipo,tel:t.tel,direccion:t.direccion,noDeclarante:t.noDeclarante}; });
+  Object.values(CUENTAS||{}).forEach(cc=>{ const t=cc.tercero||{}; if(t.doc&&!seen[t.doc]) seen[t.doc]={nombre:t.nombre,doc:t.doc,tipoDoc:t.tipoDoc,tipo:t.tipo,tel:t.tel,direccion:t.direccion,noDeclarante:cc.noDeclarante}; });
+  return seen;
+}
+function regLink(){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"registro_proveedores.html"; }
+function copiarRegLink(){ const u=regLink(); (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("🔗 Link de registro copiado")).catch(()=>prompt("Copie el link del registro:",u)); }
+function waRegLink(){ const u=regLink(); const msg=`Cordial saludo 🙏 CORPOSEPI® le solicita registrar sus datos para su documento soporte (DIAN):\n${u}\n¡Gracias! 📞 320 833 1293`; window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }
+function rTerceros(){
+  const el=g("ter-tabla"); if(!el)return;
+  const arr=Object.entries(TERCEROS||{}).map(([k,v])=>({k,...v})).sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||""));
+  if(!arr.length){ el.innerHTML='<div style="padding:16px;color:var(--ts);font-size:12px">Aún no hay proveedores registrados. Comparte el link de registro o usa “➕ Agregar proveedor”.</div>'; return; }
+  el.innerHTML='<table><thead><tr><th>Nombre</th><th>Documento</th><th>Celular</th><th>Vínculo</th><th>Decl.</th><th>Acciones</th></tr></thead><tbody>'+arr.map(t=>`<tr>
+    <td style="font-size:12px">${t.nombre||""}<div style="font-size:10px;color:var(--ts)">${t.profesion||""}${t.municipio?" · "+t.municipio:""}</div></td>
+    <td style="font-size:12px">${tdCorto(t.tipoDoc)} ${t.doc||""}</td>
+    <td style="font-size:12px">${t.tel||""}</td>
+    <td style="font-size:11px">${t.tipo||""}</td>
+    <td>${t.noDeclarante?"NO":"Sí"}</td>
+    <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+      <button class="ab a-wa" onclick="nuevaCCde('${t.k}')">💼 Cobro</button>
+      <button class="ab a-ed" onclick="abrirTercero('${t.k}')">✏️</button>
+      <button class="ab a-dl" onclick="borrarTercero('${t.k}','${(t.nombre||'').replace(/'/g,'')}')">🗑</button>
+    </div></td>
+  </tr>`).join("")+'</tbody></table>';
+}
+function nuevaCCde(k){ const t=TERCEROS[k]; if(!t){toast("No encontrado");return;} abrirCC(); g("cc-nom").value=t.nombre||""; ccAutollenar(); toast("Datos cargados — pon concepto y valor"); }
+function abrirTercero(k){
+  g("ter-tit").textContent = k?"✏️ Editar proveedor":"➕ Agregar proveedor";
+  window._terEdit = k||"";
+  const t = k?(TERCEROS[k]||{}):{};
+  g("ter-tipodoc").value=tdCorto(t.tipoDoc); g("ter-doc").value=t.doc||"";
+  g("ter-no1").value=t.primerNombre||""; g("ter-no2").value=t.otrosNombres||"";
+  g("ter-ap1").value=t.primerApellido||""; g("ter-ap2").value=t.segundoApellido||"";
+  g("ter-prof").value=t.profesion||""; g("ter-dir").value=t.direccion||"";
+  g("ter-mun").value=t.municipio||"Madrid"; g("ter-tel").value=t.tel||"";
+  g("ter-tipo").value=t.tipo||"Prestación de servicios"; g("ter-email").value=t.email||"";
+  g("ter-nodec").checked = t.noDeclarante!==false;
+  ab("ov-ter");
+}
+function guardarTercero(){
+  const doc=(g("ter-doc").value||"").trim().replace(/\D/g,"");
+  const ap1=(g("ter-ap1").value||"").trim(), no1=(g("ter-no1").value||"").trim();
+  if(!doc){toast("⚠ Falta el documento");return;}
+  if(!ap1||!no1){toast("⚠ Falta primer nombre y primer apellido");return;}
+  const ap2=(g("ter-ap2").value||"").trim(), no2=(g("ter-no2").value||"").trim();
+  const nombre=[no1,no2,ap1,ap2].filter(Boolean).join(" ");
+  const rec={tipoDoc:g("ter-tipodoc").value, doc,
+    primerApellido:ap1, segundoApellido:ap2, primerNombre:no1, otrosNombres:no2,
+    nombre, profesion:(g("ter-prof").value||"").trim(),
+    direccion:(g("ter-dir").value||"").trim(), municipio:(g("ter-mun").value||"").trim(), departamento:"Cundinamarca",
+    tel:(g("ter-tel").value||"").trim(), email:(g("ter-email").value||"").trim(),
+    tipo:g("ter-tipo").value, noDeclarante:!!g("ter-nodec").checked, origen:"cartera", creado:Date.now()};
+  const key=window._terEdit||("t_"+doc);
+  fbdb.ref("terceros/"+key).set(rec).then(()=>{toast("✅ Proveedor guardado"); c("ov-ter");}).catch(e=>toast("❌ "+e.message));
+}
+function borrarTercero(k,nom){ if(!confirm("¿Eliminar a "+nom+" del registro de proveedores?"))return; fbdb.ref("terceros/"+k).remove().then(()=>toast("🗑 Eliminado")).catch(e=>toast("❌ "+e.message)); }
 function guardarCC(){
   const nom=(g("cc-nom").value||"").trim(), doc=(g("cc-doc").value||"").trim();
   const valor=parseInt(g("cc-valor").value)||0, concepto=(g("cc-concepto").value||"").trim();
@@ -2908,6 +3015,7 @@ fbdb.ref(NFAC+'/dian').on('value',s=>{ DIAN_FB=s.val()||{}; if(g('ov-dian')?.cla
 fbdb.ref(NFAC+'/dian_ant').on('value',s=>{ DIAN_ANT=s.val()||{}; if(g('ov-dian')?.classList.contains('on'))rDian(); });
 fbdb.ref('cuentas_cobro').on('value',s=>{ CUENTAS=s.val()||{}; if(document.querySelector('.pg.on')?.id==='pg-egresos')rEgresos(); });
 fbdb.ref('rotativo_v1/egresos_cfg').on('value',s=>{ EGR_CFG=s.val()||{}; });
+fbdb.ref('terceros').on('value',s=>{ TERCEROS=s.val()||{}; if(document.querySelector('.pg.on')?.id==='pg-egresos')rTerceros(); });
 fbdb.ref(NP+'/log').on('value',s=>{ PAGOS_LOG=s.val()||{}; if(g('ov-medios')?.classList.contains('on'))rMedios(); });
 fbdb.ref('rotativo_v1/obligaciones').on('value',snap=>{ OBLIGACIONES=snap.val()||{}; });
 </script>
