@@ -345,6 +345,7 @@ tr:hover td{background:#f7faff}
       <label style="font-weight:700;font-size:13px">Año <select id="sel-anio" onchange="cambiarAnio(this.value)" style="padding:6px 8px;border-radius:8px;font-weight:800"><option value="2026">2026</option><option value="2027">2027</option></select></label>
       <button class="btn b-o b-sm" id="top-exp" style="display:none" onclick="exportar()">📋 Exportar CSV</button>
       <button class="btn b-p" onclick="abrirNuevo()">+ Registrar Familia</button>
+      <button class="btn b-o" onclick="abrirMedios()">💵 Pagos por medio</button>
       <button class="btn" style="background:#8B2500;color:#fff" onclick="abrirRotativo()">🔄 Fondo Rotativo</button>
     </div>
   </div>
@@ -777,6 +778,7 @@ tr:hover td{background:#f7faff}
       <div class="ff"><label>Valor del abono *</label><input id="mat-v" type="number" placeholder="$ 0" oninput="calcMat()"></div>
       <div class="ff"><label>Fecha</label><input id="mat-f" type="date"></div>
     </div>
+    <div class="ff" style="margin-top:9px"><label>Medio de pago</label><select id="mat-m"><option>Caja Social</option><option>Bold llave</option><option>Bold tarjeta de crédito</option><option>Efectivo</option></select></div>
     <div class="ff" style="margin-top:9px"><label>Fecha de acuerdo del restante (opcional)</label><input id="mat-acuerdo" type="date"></div>
     <div id="mat-calc" style="font-size:12px;margin-top:10px"></div>
   </div>
@@ -916,6 +918,29 @@ tr:hover td{background:#f7faff}
     <div id="dian-lista"></div>
   </div>
   <div class="mo-f"><button class="btn b-o" onclick="c('ov-dian')">Cerrar</button></div>
+</div>
+</div>
+
+<!-- MODAL: PAGOS POR MEDIO (caja) -->
+<div class="ov" id="ov-medios">
+<div class="modal" style="max-width:660px">
+  <div class="mo-h"><h2>💵 Pagos por medio (caja)</h2><button class="mo-x" onclick="c('ov-medios')">✕</button></div>
+  <div class="mo-b">
+    <div id="med-kpis" class="kpis" style="grid-template-columns:1fr 1fr;margin-bottom:8px"></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <select id="med-flt" onchange="rMedios()" style="padding:7px;border:1px solid var(--gb);border-radius:8px;font-size:12px">
+        <option value="">Todos los medios</option>
+        <option value="Efectivo">💵 Solo efectivo</option>
+        <option value="Caja Social">Caja Social</option>
+        <option value="Bold llave">Bold llave</option>
+        <option value="Bold tarjeta de crédito">Bold tarjeta de crédito</option>
+      </select>
+      <button class="btn b-o b-sm" onclick="copiarMedios()">📋 Copiar lista</button>
+      <span id="med-total" style="margin-left:auto;font-weight:800;color:var(--az);font-size:13px"></span>
+    </div>
+    <div id="med-lista"></div>
+  </div>
+  <div class="mo-f"><button class="btn b-o" onclick="c('ov-medios')">Cerrar</button></div>
 </div>
 </div>
 
@@ -1414,12 +1439,13 @@ function confAbonoMat(){
   if(matIdx<0)return; const f=DB[matIdx];
   const v=parseInt(g("mat-v").value)||0;
   if(!v){toast("⚠ Ingrese el valor del abono");return;}
-  const cc=f.cc;
+  const cc=f.cc, nombre=(f.nombres+" "+(f.apellidos||"")).trim(), medio=g("mat-m").value;
   const updates={};
   updates[`${NP}/f_${cc}/matricula_total`]=(f.matriculaPagada||0)+v;
+  updates[`${NP}/log/${logId()}`]=logObj(cc,nombre,v,medio,"Matrícula","matricula",g("mat-f").value||hoy());
   if(g("mat-acuerdo").value) updates[`${NF}/${cc}/matriculaAcuerdo`]={fechaPago:g("mat-acuerdo").value};
   fbdb.ref().update(updates)
-    .then(()=>{c("ov-mat");toast(`✅ Abono de matrícula ${fmt(v)} registrado ☁️`);})
+    .then(()=>{c("ov-mat");toast(`✅ Abono de matrícula ${fmt(v)} registrado ☁️ · ${medio}`);})
     .catch(e=>toast("⚠ Error: "+e.message));
 }
 // Matrícula no cobrada (retiro de estudiante): saca el saldo de la cartera sin perder el registro
@@ -1660,18 +1686,22 @@ function calcV(){
   g("pgr-r").style.color=rest>0?"var(--ro)":"var(--ve)";
 }
 
+// Registro de cada pago con su medio (para el reporte de caja: efectivo / transferencia / Bold)
+function logId(){ return "p_"+Date.now()+"_"+Math.floor(Math.random()*9999); }
+function logObj(cc,nombre,valor,medio,concepto,tipo,fecha){ return {cc:String(cc),nombre:nombre||"",valor:parseInt(valor)||0,medio:medio||"—",concepto:concepto||"",tipo:tipo||"",fecha:fecha||hoy()}; }
 function confPago(){
   if(pagoI<0)return;
   const val=parseInt((g("pg-v").value||"0").replace(/[^0-9]/g,""))||0;
   if(!val){toast("⚠ Ingrese el valor del pago");return;}
   const f=DB[pagoI];
-  const cc=f.cc;
+  const cc=f.cc, nombre=(f.nombres+" "+(f.apellidos||"")).trim(), medio=g("pg-m").value, fecha=g("pg-f").value||hoy();
   const label=g("pg-per").value;
   // ¿Abono a matrícula? (sin interés)
   if(/matr/i.test(label)){
     const prev=parseInt(PAGOS["f_"+cc]?.matricula_total)||0;
-    fbdb.ref(`${NP}/f_${cc}/matricula_total`).set(prev+val)
-      .then(()=>{c("ov-pg");toast("✅ Abono a matrícula en la nube ☁️ "+fmt(val));})
+    const upd={}; upd[`${NP}/f_${cc}/matricula_total`]=prev+val; upd[`${NP}/log/${logId()}`]=logObj(cc,nombre,val,medio,"Matrícula",`matricula`,fecha);
+    fbdb.ref().update(upd)
+      .then(()=>{c("ov-pg");toast("✅ Abono a matrícula en la nube ☁️ "+fmt(val)+" · "+medio);})
       .catch(e=>toast("⚠ Error: "+e.message));
     return;
   }
@@ -1690,8 +1720,9 @@ function confPago(){
     resto-=aplica;
   }
   if(!Object.keys(updates).length){toast("⚠ Esta familia no tiene pensiones pendientes");return;}
+  updates[`${NP}/log/${logId()}`]=logObj(cc,nombre,(val-resto),medio,"Pensiones: "+cubiertos.join(", "),"pension",fecha);
   fbdb.ref().update(updates)
-    .then(()=>{c("ov-pg");toast("✅ Pago aplicado ☁️ "+fmt(val-resto)+" → "+cubiertos.join(" · ")+(resto>0?" · sobran "+fmt(resto):""));})
+    .then(()=>{c("ov-pg");toast("✅ Pago aplicado ☁️ "+fmt(val-resto)+" · "+medio+" → "+cubiertos.join(" · ")+(resto>0?" · sobran "+fmt(resto):""));})
     .catch(e=>toast("⚠ Error: "+e.message));
 }
 
@@ -2802,6 +2833,23 @@ function rEgresos(){
   g("egr-registro").innerHTML = reg.length? '<table><thead><tr><th>Tercero</th><th>Tipo</th><th>Cuentas</th><th>Firmadas</th><th>Total 2026</th><th>Soporte Xubio</th></tr></thead><tbody>'+reg.map(r=>`<tr><td>${r.nombre||""}<div style="font-size:10px;color:var(--ts)">${r.tipoDoc||"CC"} ${r.doc||""}</div></td><td style="font-size:11px">${r.tipo||""}</td><td>${r.n}</td><td style="color:${r.firm===r.n?'#15803D':'#92400E'}">${r.firm}/${r.n}</td><td style="font-weight:700">${fmt(r.total)}</td><td style="font-size:11px">${(r.tipo||"").toLowerCase().includes("proveedor")?"Factura o doc. soporte":"Documento soporte"}</td></tr>`).join("")+'</tbody></table>' : '<div style="padding:14px;color:var(--ts)">Aún no hay egresos cargados.</div>';
 }
 
+// ═══════════ PAGOS POR MEDIO (reporte de caja) ═══════════
+let PAGOS_LOG={};
+function abrirMedios(){ const s=g("med-flt"); if(s)s.value="Efectivo"; rMedios(); ab("ov-medios"); }
+function rMedios(){
+  const arr=Object.values(PAGOS_LOG||{});
+  const tot={}; arr.forEach(p=>{ tot[p.medio]=(tot[p.medio]||0)+(p.valor||0); });
+  const efec=tot["Efectivo"]||0, totGen=arr.reduce((s,p)=>s+(p.valor||0),0);
+  g("med-kpis").innerHTML=[facKpi("ve","💵 Efectivo",fmt(efec),""),facKpi("az","Total registrado",fmt(totGen),"")].join("");
+  const flt=g("med-flt")?.value||"";
+  const data=arr.filter(p=>!flt||p.medio===flt).sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
+  const sum=data.reduce((s,p)=>s+(p.valor||0),0);
+  g("med-total").textContent=fmt(sum)+" · "+data.length+" pagos";
+  g("med-lista").innerHTML = data.length? '<table><thead><tr><th>Fecha</th><th>Familia</th><th>Concepto</th><th>Medio</th><th>Valor</th></tr></thead><tbody>'+data.map(p=>`<tr><td style="font-size:11px">${fFecha(p.fecha)}</td><td style="font-size:12px">${p.nombre||""}</td><td style="font-size:11px;color:var(--ts)">${p.concepto||""}</td><td style="font-size:11px">${p.medio||""}</td><td style="font-weight:700">${fmt(p.valor)}</td></tr>`).join("")+'</tbody></table>'
+    : '<div style="padding:22px;color:var(--ts);text-align:center">Sin pagos con este medio todavía.<br><span style="font-size:11px">Los pagos registrados antes de hoy no tienen medio guardado; a partir de ahora cada pago queda marcado.</span></div>';
+}
+function copiarMedios(){ const flt=g("med-flt")?.value||""; const data=Object.values(PAGOS_LOG||{}).filter(p=>!flt||p.medio===flt).sort((a,b)=>(a.fecha||"").localeCompare(b.fecha||"")); const txt=data.map(p=>`${fFecha(p.fecha)} | ${p.nombre} | ${p.concepto} | ${p.medio} | ${fmt(p.valor)}`).join("\n"); if(!txt){toast("Sin datos");return;} navigator.clipboard.writeText(txt).then(()=>toast("📋 Copiado")).catch(()=>toast("⚠ No se pudo copiar")); }
+
 // ═══════════ ABRIR MÓDULO ROTATIVO ═══════════
 function abrirRotativo(){
   window.open('CORPOSEPI_Flujo_Rotativo.html','_blank');
@@ -2841,6 +2889,7 @@ fbdb.ref(NFAC+'/dian').on('value',s=>{ DIAN_FB=s.val()||{}; if(g('ov-dian')?.cla
 fbdb.ref(NFAC+'/dian_ant').on('value',s=>{ DIAN_ANT=s.val()||{}; if(g('ov-dian')?.classList.contains('on'))rDian(); });
 fbdb.ref('cuentas_cobro').on('value',s=>{ CUENTAS=s.val()||{}; if(document.querySelector('.pg.on')?.id==='pg-egresos')rEgresos(); });
 fbdb.ref('rotativo_v1/egresos_cfg').on('value',s=>{ EGR_CFG=s.val()||{}; });
+fbdb.ref(NP+'/log').on('value',s=>{ PAGOS_LOG=s.val()||{}; if(g('ov-medios')?.classList.contains('on'))rMedios(); });
 fbdb.ref('rotativo_v1/obligaciones').on('value',snap=>{ OBLIGACIONES=snap.val()||{}; });
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
