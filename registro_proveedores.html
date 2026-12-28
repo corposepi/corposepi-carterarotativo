@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Registro de Docentes y Proveedores · CORPOSEPI®</title>
-<meta name="description" content="Registro de docentes y/o proveedores de CORPOSEPI para su documento soporte ante la DIAN.">
+<meta name="description" content="Registro de docentes y/o proveedores de CORPOSEPI.">
 <meta property="og:title" content="Registro de Docentes y Proveedores · CORPOSEPI®">
-<meta property="og:description" content="Diligencie sus datos para su documento soporte ante la DIAN.">
+<meta property="og:description" content="Diligencie sus datos para su cuenta de cobro y su pago.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://corposepi.github.io/corposepi-carterarotativo/logo-corposepi.png">
 <meta name="twitter:card" content="summary">
@@ -78,7 +78,7 @@ function vistaForm(){
   g("root").innerHTML = HEAD + `
   <div class="card">
     <h2>Diligencie sus datos</h2>
-    <div class="sub">Con estos datos CORPOSEPI genera su <b>documento soporte</b> ante la DIAN. Tómese un minuto; los campos con <span style="color:var(--ro)">*</span> son obligatorios.</div>
+    <div class="sub">Con estos datos CORPOSEPI prepara su <b>cuenta de cobro</b> y su pago. Tómese un minuto; los campos con <span style="color:var(--ro)">*</span> son obligatorios.</div>
 
     <div class="ff"><label>Tipo de documento <span class="req">*</span></label>
       <select id="f-tipodoc">
@@ -162,7 +162,7 @@ function enviar(){
 function vistaOk(nombre){
   g("root").innerHTML = HEAD + `<div class="card"><div class="ok-box">
     <div class="ei">✅</div><h2>¡Datos recibidos!</h2>
-    <p style="color:var(--ts)">Gracias, <b>${esc(nombre)}</b>. CORPOSEPI ya tiene sus datos para el documento soporte.</p>
+    <p style="color:var(--ts)">Gracias, <b>${esc(nombre)}</b>. CORPOSEPI ya tiene sus datos para su cuenta de cobro.</p>
     <button class="btn b-alt" style="margin-top:16px" onclick="vistaForm()">Registrar otra persona</button>
   </div></div>` + FOOTBRAND;
   g("admlink").onclick=()=>pedirPin();
@@ -202,9 +202,9 @@ function pintarTabla(){
     </tr>`).join("")+'</tbody></table>';
 }
 function borrar(k,nom){ if(!confirm("¿Eliminar el registro de "+nom+"?"))return; fbdb.ref("terceros/"+k).remove().then(()=>toast("Eliminado")); }
-function copiarLink(){ const url=location.href.split("#")[0].split("?")[0]+"?v=2"; navigator.clipboard.writeText(url).then(()=>toast("Link copiado")).catch(()=>prompt("Copie el link:",url)); }
-function whatsLink(){ const url=location.href.split("#")[0].split("?")[0]+"?v=2";
-  const msg="Cordial saludo 🙏 CORPOSEPI® le solicita registrar sus datos para su documento soporte (DIAN). Por favor diligencie este formulario:\n"+url+"\n¡Gracias!";
+function copiarLink(){ const url=location.href.split("#")[0].split("?")[0]+"?v=3"; navigator.clipboard.writeText(url).then(()=>toast("Link copiado")).catch(()=>prompt("Copie el link:",url)); }
+function whatsLink(){ const url=location.href.split("#")[0].split("?")[0]+"?v=3";
+  const msg="Cordial saludo 🙏 CORPOSEPI® le solicita registrar sus datos. Por favor diligencie este formulario:\n"+url+"\n¡Gracias!";
   window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }
 function exportCSV(){
   const arr=Object.values(REG).sort((a,b)=>(a.primerApellido||"").localeCompare(b.primerApellido||""));

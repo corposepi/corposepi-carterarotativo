@@ -2834,9 +2834,9 @@ function ccTercerosMap(){
   Object.values(CUENTAS||{}).forEach(cc=>{ const t=cc.tercero||{}; if(t.doc&&!seen[t.doc]) seen[t.doc]={nombre:t.nombre,doc:t.doc,tipoDoc:t.tipoDoc,tipo:t.tipo,tel:t.tel,direccion:t.direccion,noDeclarante:cc.noDeclarante}; });
   return seen;
 }
-function regLink(){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"registro_proveedores.html?v=2"; }
+function regLink(){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"registro_proveedores.html?v=3"; }
 function copiarRegLink(){ const u=regLink(); (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("🔗 Link de registro copiado")).catch(()=>prompt("Copie el link del registro:",u)); }
-function waRegLink(){ const u=regLink(); const msg=`Cordial saludo 🙏 CORPOSEPI® le solicita registrar sus datos para su documento soporte (DIAN):\n${u}\n¡Gracias! 📞 320 833 1293`; window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }
+function waRegLink(){ const u=regLink(); const msg=`Cordial saludo 🙏 CORPOSEPI® le solicita registrar sus datos:\n${u}\n¡Gracias! 📞 320 833 1293`; window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }
 function rTerceros(){
   const el=g("ter-tabla"); if(!el)return;
   const arr=Object.entries(TERCEROS||{}).map(([k,v])=>({k,...v})).sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||""));
