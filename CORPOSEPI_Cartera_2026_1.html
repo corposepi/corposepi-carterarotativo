@@ -964,6 +964,7 @@ tr:hover td{background:#f7faff}
       <div class="ff"><label>Periodo</label><input id="cc-periodo" placeholder="Ej: Noviembre 2026"></div>
       <div class="ff"><label>Valor</label><input id="cc-valor" type="number" placeholder="$0"></div>
     </div>
+    <div class="ff"><label>Dirección del tercero (opcional)</label><input id="cc-dir" placeholder="El profe también puede escribirla al firmar"></div>
     <div style="font-size:11px;color:var(--ts);margin-top:8px">Para cargar varios meses, crea una cuenta de cobro por cada mes/periodo.</div>
   </div>
   <div class="mo-f">
@@ -2765,7 +2766,7 @@ let CUENTAS={}, EGR_CFG={}; const EGRN='rotativo_v1/egresos_cfg';
 function ccLink(id){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"cuenta_cobro.html?id="+id; }
 function abrirCC(){
   g("cc-tit").textContent="➕ Nueva cuenta de cobro";
-  ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-periodo","cc-valor"].forEach(x=>g(x).value="");
+  ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-periodo","cc-valor","cc-dir"].forEach(x=>g(x).value="");
   g("cc-tipodoc").value="CC"; g("cc-tipo").value="Servicios por horas/días"; g("cc-nodec").checked=true;
   const seen={}, opts=[];
   Object.values(CUENTAS).forEach(c=>{ const t=c.tercero||{}; if(t.nombre&&!seen[t.doc]){seen[t.doc]=t; opts.push(`<option value="${(t.nombre||'').replace(/"/g,'&quot;')}">`);} });
@@ -2784,7 +2785,7 @@ function guardarCC(){
   if(!concepto||valor<=0){toast("⚠ Escribe concepto y valor");return;}
   const seq=parseInt(EGR_CFG.consecutivo)||1, numero=`CC-${String(seq).padStart(4,"0")}`, id="cc_"+Date.now();
   const c={numero, numSeq:seq, estado:"enviada", fecha:hoy(),
-    tercero:{nombre:nom, tipoDoc:g("cc-tipodoc").value, doc, tipo:g("cc-tipo").value, tel:(g("cc-tel").value||"").trim()},
+    tercero:{nombre:nom, tipoDoc:g("cc-tipodoc").value, doc, tipo:g("cc-tipo").value, tel:(g("cc-tel").value||"").trim(), direccion:(g("cc-dir").value||"").trim()},
     concepto, periodo:(g("cc-periodo").value||"").trim(), total:valor, tipoSoporte:"documento_soporte", noDeclarante:!!g("cc-nodec").checked};
   const updates={}; updates["cuentas_cobro/"+id]=c; updates[EGRN+"/consecutivo"]=seq+1;
   fbdb.ref().update(updates).then(()=>{ toast("✅ Cuenta de cobro "+numero+" creada"); c2("ov-cc"); enviarCCLink(id,c); }).catch(e=>toast("❌ "+e.message));
@@ -2824,7 +2825,7 @@ function docCCPrint(c){
       <div style="margin-top:10px">Por concepto de <b>${c.concepto||""}</b>${c.periodo?` — ${c.periodo}`:""}.</div>
     </div>
     ${c.noDeclarante?`<div style="font-size:11.5px;color:#475569;background:var(--gf);border-radius:8px;padding:9px 11px;margin:8px 0">Manifiesto bajo la gravedad de juramento que <b>NO soy declarante de renta</b>. Así mismo, declaro que no se tomarán costos o deducciones asociados a dichas rentas con esta cuenta de cobro.</div>`:""}
-    <div style="margin-top:20px">${(c.estado==="firmada"&&c.firma)?`Cordialmente,<br><img src="${c.firma.img}" style="max-width:220px;border-bottom:2px solid var(--tx);margin-top:4px"><div style="font-size:12px;margin-top:3px"><b>${(c.firma.nombre||"").toUpperCase()}</b><br>${t.tipoDoc||"CC"} ${c.firma.doc||t.doc||""}${t.tel?` · Cel: ${t.tel}`:""}<br>Firmado ${fFecha(c.firma.fecha)}</div>`:`<div style="color:#B91C1C;font-weight:700">⏳ Pendiente de firma del tercero</div>`}</div>
+    <div style="margin-top:20px">${(c.estado==="firmada"&&c.firma)?`Cordialmente,<br><img src="${c.firma.img}" style="max-width:220px;border-bottom:2px solid var(--tx);margin-top:4px"><div style="font-size:12px;margin-top:3px"><b>${(c.firma.nombre||"").toUpperCase()}</b><br>${t.tipoDoc||"CC"} ${c.firma.doc||t.doc||""}${t.tel?` · Cel: ${t.tel}`:""}<br>${((c.firma&&c.firma.direccion)||t.direccion)?`Dirección: ${(c.firma&&c.firma.direccion)||t.direccion}<br>`:""}Firmado ${fFecha(c.firma.fecha)}</div>`:`<div style="color:#B91C1C;font-weight:700">⏳ Pendiente de firma del tercero</div>`}</div>
     <div class="doc-note">Documento soporte en adquisiciones a no obligados a facturar — para cargar en Xubio y transmitir a la DIAN. 📞 320 833 1293</div>
   </div>`;
 }

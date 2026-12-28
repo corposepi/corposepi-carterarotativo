@@ -94,7 +94,7 @@ function render(){
     g("app").innerHTML=`<div class="ok-box"><div class="ei">✅</div><h2 style="justify-content:center">Cuenta de cobro firmada</h2>
       <p class="aviso">Gracias, <b>${C.firma.nombre||C.tercero?.nombre||""}</b>. Su cuenta de cobro quedó firmada el ${fFecha(C.firma.fecha)}.</p></div>
       ${docHTML(C)}
-      <div style="text-align:center;margin-top:14px"><img src="${C.firma.img}" alt="firma" style="max-width:220px;border-bottom:2px solid var(--tx)"><div style="font-size:12px;margin-top:4px">${C.firma.nombre||""} · ${C.tercero?.tipoDoc||"CC"} ${C.firma.doc||C.tercero?.doc||""}</div></div>`;
+      <div style="text-align:center;margin-top:14px"><img src="${C.firma.img}" alt="firma" style="max-width:220px;border-bottom:2px solid var(--tx)"><div style="font-size:12px;margin-top:4px">${C.firma.nombre||""} · ${C.tercero?.tipoDoc||"CC"} ${C.firma.doc||C.tercero?.doc||""}${(C.firma.direccion||C.tercero?.direccion)?`<br>Dirección: ${C.firma.direccion||C.tercero?.direccion}`:""}</div></div>`;
     return;
   }
   const t=C.tercero||{};
@@ -103,6 +103,7 @@ function render(){
     ${docHTML(C)}
     <div style="margin-top:14px"><label>Nombre de quien firma</label><input type="text" id="f-nom" value="${(t.nombre||"").replace(/"/g,'&quot;')}"></div>
     <div style="margin-top:9px"><label>Documento (${t.tipoDoc||"CC"})</label><input type="text" id="f-doc" value="${(t.doc||"").replace(/"/g,'&quot;')}"></div>
+    <div style="margin-top:9px"><label>Dirección</label><input type="text" id="f-dir" value="${(t.direccion||"").replace(/"/g,'&quot;')}" placeholder="Su dirección"></div>
     <div style="margin-top:12px"><label>Firma (dibuje con el dedo o el mouse)</label>
       <div class="sigwrap"><canvas id="sig" class="sigbox"></canvas><div class="sig-ph" id="sig-ph">firme aquí</div></div>
       <div style="text-align:right;margin-top:5px"><button class="btn b-alt" onclick="limpiarFirma()">↻ Limpiar firma</button></div>
@@ -134,7 +135,7 @@ function firmar(){
   if(!nom||!doc){alert("Complete nombre y documento.");return;}
   const img=sigCanvas.toDataURL("image/png");
   g("firmar").disabled=true; g("firmar").textContent="Firmando…";
-  const firma={nombre:nom, doc, img, fecha:hoyISO(), ss: g("f-ss")?!!g("f-ss").checked:null};
+  const firma={nombre:nom, doc, direccion:(g("f-dir")?.value||"").trim(), img, fecha:hoyISO(), ss: g("f-ss")?!!g("f-ss").checked:null};
   fbdb.ref("cuentas_cobro/"+ID).update({estado:"firmada", firma})
     .then(()=>{/* onValue re-renderiza a la pantalla de firmada */})
     .catch(e=>{alert("❌ No se pudo firmar: "+e.message); g("firmar").disabled=false; g("firmar").textContent="✍️ Firmar y enviar";});
