@@ -318,6 +318,7 @@ tr:hover td{background:#f7faff}
   <button class="nb" onclick="ir('matricula',this)">🎓 Matrículas</button>
   <button class="nb" onclick="ir('factura',this)">🧾 Facturación</button>
   <button class="nb" onclick="ir('estados',this)">📄 Estados / Paz y Salvo</button>
+  <button class="nb" onclick="ir('egresos',this)">💼 Cuentas de cobro</button>
   <div class="sb-sec">Gestión</div>
   <button class="nb" onclick="ir('msg',this)">💬 Mensajes WA</button>
   <button class="nb" onclick="ir('flujo',this)">📈 Flujo de Caja</button>
@@ -463,6 +464,30 @@ tr:hover td{background:#f7faff}
         </div>
         <div id="es-tabla"></div>
       </div>
+    </div>
+
+    <!-- CUENTAS DE COBRO / EGRESOS -->
+    <div class="pg" id="pg-egresos">
+      <div class="alert-b" style="background:linear-gradient(135deg,#FDF2F8,#FBF5FF);border-color:#C084FC">
+        <span style="font-size:22px">💼</span>
+        <p style="color:#6B21A8"><strong>Cuentas de cobro → Documento Soporte</strong> — Agrega profes y proveedores, carga los valores por mes, genera la <b>cuenta de cobro</b> y envíala por link para que el tercero la <b>firme digital</b>. Las firmadas quedan listas para subir a <b>Xubio</b> como documento soporte.</p>
+      </div>
+      <div class="kpis" id="egr-kpis"></div>
+      <div class="card">
+        <div class="card-h" style="flex-wrap:wrap;gap:8px">
+          <h3>💼 Cuentas de cobro</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <select id="egr-flt" onchange="rEgresos()" style="padding:7px;border:1px solid var(--gb);border-radius:8px;font-size:12px">
+              <option value="">Todas</option>
+              <option value="firmada">✓ Firmadas</option>
+              <option value="pend">Pendientes de firmar</option>
+            </select>
+            <button class="btn b-v b-sm" onclick="abrirCC()">➕ Nueva cuenta de cobro</button>
+          </div>
+        </div>
+        <div id="egr-tabla"></div>
+      </div>
+      <div class="card"><div class="card-h"><h3>📊 Registro para Xubio (por tercero)</h3></div><div id="egr-registro"></div></div>
     </div>
 
     <!-- MATRÍCULAS -->
@@ -894,6 +919,34 @@ tr:hover td{background:#f7faff}
 </div>
 </div>
 
+<!-- MODAL: NUEVA CUENTA DE COBRO -->
+<div class="ov" id="ov-cc">
+<div class="modal">
+  <div class="mo-h"><h2 id="cc-tit">➕ Nueva cuenta de cobro</h2><button class="mo-x" onclick="c('ov-cc')">✕</button></div>
+  <div class="mo-b">
+    <div class="ff"><label>Tercero (profe / proveedor)</label><input id="cc-nom" list="cc-terceros" placeholder="Nombre completo" oninput="ccAutollenar()"><datalist id="cc-terceros"></datalist></div>
+    <div class="fg c2">
+      <div class="ff"><label>Tipo doc</label><select id="cc-tipodoc"><option>CC</option><option>NIT</option><option>CE</option></select></div>
+      <div class="ff"><label>Documento</label><input id="cc-doc" placeholder="Número"></div>
+    </div>
+    <div class="fg c2">
+      <div class="ff"><label>Tipo de tercero</label><select id="cc-tipo"><option>Servicios por horas/días</option><option>Prestación de servicios</option><option>Proveedor</option></select></div>
+      <div class="ff"><label>Celular (para el link)</label><input id="cc-tel" placeholder="300..."></div>
+    </div>
+    <div class="ff"><label>Concepto</label><input id="cc-concepto" placeholder="Ej: Clases de inglés, arriendo, materiales…"></div>
+    <div class="fg c2">
+      <div class="ff"><label>Periodo</label><input id="cc-periodo" placeholder="Ej: Noviembre 2026"></div>
+      <div class="ff"><label>Valor</label><input id="cc-valor" type="number" placeholder="$0"></div>
+    </div>
+    <div style="font-size:11px;color:var(--ts);margin-top:8px">Para cargar varios meses, crea una cuenta de cobro por cada mes/periodo.</div>
+  </div>
+  <div class="mo-f">
+    <button class="btn b-o" onclick="c('ov-cc')">Cancelar</button>
+    <button class="btn b-v" onclick="guardarCC()">✓ Crear cuenta de cobro</button>
+  </div>
+</div>
+</div>
+
 <div class="toast" id="toast">✓</div>
 
 <script>
@@ -1067,6 +1120,7 @@ const PAGES={
   matricula:{el:"pg-matricula",tit:"🎓 Matrículas "+ANIO,sub:"Control de matrículas — pagado y pendiente · sin interés",exp:false},
   factura:{el:"pg-factura",tit:"🧾 Facturación",sub:"Facturas y recibos de caja · estilo Siigo · sin IVA (servicio educativo excluido, Art. 476 E.T.)",exp:false},
   estados:{el:"pg-estados",tit:"📄 Estados de cuenta y Paz y Salvo",sub:"Estado de cuenta anual por familia (pensiones + matrícula) y paz y salvo para quienes están al día",exp:false},
+  egresos:{el:"pg-egresos",tit:"💼 Cuentas de cobro / Documento Soporte",sub:"Profes y proveedores: genera cuentas de cobro, el tercero firma por link y quedan listas para subir a Xubio",exp:false},
   msg:{el:"pg-msg",tit:"💬 Mensajes WhatsApp",sub:"Recordatorios y notificaciones automáticas",exp:false},
   flujo:{el:"pg-flujo",tit:"📈 Flujo de Caja",sub:"Proyección financiera CORPOSEPI® "+ANIO,exp:false},
 };
@@ -1092,6 +1146,7 @@ function ir(id,btn){
   if(id==="matricula")rMatriculas();
   if(id==="factura")rFacturacion();
   if(id==="estados")rEstadosCuenta();
+  if(id==="egresos")rEgresos();
   if(id==="msg"){prevMsg();rHistWA();}
   if(id==="flujo")rFlujo();
 }
@@ -2513,6 +2568,7 @@ function verFactura(id){ const fa=getFactura(id); if(!fa){toast("Factura no enco
 function verRecibo(id){ const rc=getRecibo(id); if(!rc){toast("Recibo no encontrado");return;} docCtx={tipo:"recibo",id}; g("doc-tit").textContent="🧾 Recibo "+(rc.num||""); g("doc-body").innerHTML=docRecibo(rc); ab("ov-doc"); }
 function docEnviarWA(){
   if(!docCtx)return;
+  if(docCtx.tipo==="cc"){ enviarCCLink(docCtx.id); return; }
   if(docCtx.tipo==="estado"||docCtx.tipo==="pazsalvo"){
     const f=DB.find(x=>String(x.cc)===String(docCtx.cc)); if(!f)return;
     const numTel=((f.celular||"")+"").replace(/\D/g,""); if(!numTel){toast("⚠ Esta familia no tiene celular");return;}
@@ -2653,6 +2709,80 @@ function toggleDian(id,ch){ fbdb.ref(NFAC+"/dian/"+id).set(ch?hoy():null).then((
 function copiarDian(id){ const x=getFactura(id); if(!x)return; navigator.clipboard.writeText(dianTexto(x)).then(()=>toast("📋 Copiado")).catch(()=>toast("⚠ No se pudo copiar")); }
 function copiarDianTodo(){ const txt=dianLista().filter(x=>!DIAN_FB[x.id]).map(dianTexto).join("\n"); if(!txt){toast("No hay pendientes");return;} navigator.clipboard.writeText(txt).then(()=>toast("📋 Pendientes copiados")).catch(()=>toast("⚠ No se pudo copiar")); }
 
+// ═══════════ CUENTAS DE COBRO / EGRESOS (documento soporte) ═══════════
+let CUENTAS={}, EGR_CFG={}; const EGRN='rotativo_v1/egresos_cfg';
+function ccLink(id){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"cuenta_cobro.html?id="+id; }
+function abrirCC(){
+  g("cc-tit").textContent="➕ Nueva cuenta de cobro";
+  ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-periodo","cc-valor"].forEach(x=>g(x).value="");
+  g("cc-tipodoc").value="CC"; g("cc-tipo").value="Servicios por horas/días";
+  const seen={}, opts=[];
+  Object.values(CUENTAS).forEach(c=>{ const t=c.tercero||{}; if(t.nombre&&!seen[t.doc]){seen[t.doc]=t; opts.push(`<option value="${(t.nombre||'').replace(/"/g,'&quot;')}">`);} });
+  g("cc-terceros").innerHTML=opts.join(""); window._ccTerceros=seen;
+  ab("ov-cc");
+}
+function ccAutollenar(){
+  const nom=(g("cc-nom").value||"").trim().toLowerCase(), seen=window._ccTerceros||{};
+  const t=Object.values(seen).find(x=>(x.nombre||"").toLowerCase()===nom);
+  if(t){ g("cc-doc").value=t.doc||""; g("cc-tipodoc").value=t.tipoDoc||"CC"; g("cc-tipo").value=t.tipo||"Servicios por horas/días"; g("cc-tel").value=t.tel||""; }
+}
+function guardarCC(){
+  const nom=(g("cc-nom").value||"").trim(), doc=(g("cc-doc").value||"").trim();
+  const valor=parseInt(g("cc-valor").value)||0, concepto=(g("cc-concepto").value||"").trim();
+  if(!nom||!doc){toast("⚠ Escribe nombre y documento del tercero");return;}
+  if(!concepto||valor<=0){toast("⚠ Escribe concepto y valor");return;}
+  const seq=parseInt(EGR_CFG.consecutivo)||1, numero=`CC-${String(seq).padStart(4,"0")}`, id="cc_"+Date.now();
+  const c={numero, numSeq:seq, estado:"enviada", fecha:hoy(),
+    tercero:{nombre:nom, tipoDoc:g("cc-tipodoc").value, doc, tipo:g("cc-tipo").value, tel:(g("cc-tel").value||"").trim()},
+    concepto, periodo:(g("cc-periodo").value||"").trim(), total:valor, tipoSoporte:"documento_soporte"};
+  const updates={}; updates["cuentas_cobro/"+id]=c; updates[EGRN+"/consecutivo"]=seq+1;
+  fbdb.ref().update(updates).then(()=>{ toast("✅ Cuenta de cobro "+numero+" creada"); c2("ov-cc"); enviarCCLink(id,c); }).catch(e=>toast("❌ "+e.message));
+}
+function c2(id){ c(id); } // alias (c está sombreado por la variable local)
+function enviarCCLink(id,cObj){
+  const cc=cObj||CUENTAS[id]; if(!cc){toast("Cuenta no encontrada");return;}
+  const num=((cc.tercero?.tel||"")+"").replace(/\D/g,""); if(!num){toast("⚠ El tercero no tiene celular — edítalo o copia el link al Ver");return;}
+  const tel=num.startsWith("57")?num:"57"+num;
+  const msg=`Cordial saludo, *${cc.tercero?.nombre||""}* 🙏\n\nCORPOSEPI® le comparte su *cuenta de cobro ${cc.numero||""}* por *${fmt(cc.total)}* (${cc.concepto||""}${cc.periodo?" · "+cc.periodo:""}).\n\nPor favor revísela y *fírmela* en este enlace:\n🔗 ${ccLink(id)}\n\n¡Gracias! 📞 320 833 1293\n_CORPOSEPI®_`;
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`,"_blank");
+}
+function docCCPrint(c){
+  const t=c.tercero||{};
+  return `<div class="doc">
+    ${docHead("CUENTA DE COBRO", c.numero||"", c.fecha, "")}
+    <div class="doc-adq"><div class="lb">Señores</div><b>CORPOSEPI®</b> · NIT 901.898.846-6 · Madrid, Cundinamarca</div>
+    <div style="margin:12px 0;font-size:13px;line-height:1.9">
+      <b>${t.nombre||""}</b>, identificado(a) con ${t.tipoDoc||"CC"} <b>${t.doc||""}</b>${t.tipo?` (${t.tipo})`:""}, cobra a CORPOSEPI® la suma de:
+      <div style="text-align:center;font-size:22px;font-weight:800;color:var(--az);margin:10px 0">${fmt(c.total)}</div>
+      por concepto de <b>${c.concepto||""}</b>${c.periodo?` — ${c.periodo}`:""}.
+    </div>
+    <div style="margin-top:20px">${(c.estado==="firmada"&&c.firma)?`<img src="${c.firma.img}" style="max-width:220px;border-bottom:2px solid var(--tx)"><div style="font-size:12px;margin-top:3px">${c.firma.nombre||""} · ${t.tipoDoc||"CC"} ${c.firma.doc||t.doc||""} · Firmado ${fFecha(c.firma.fecha)}</div>`:`<div style="color:#B91C1C;font-weight:700">⏳ Pendiente de firma del tercero</div>`}</div>
+    <div class="doc-note">Documento soporte en adquisiciones a no obligados a facturar — para cargar en Xubio y transmitir a la DIAN. 📞 320 833 1293</div>
+  </div>`;
+}
+function verCC(id){ const c=CUENTAS[id]; if(!c){toast("No encontrada");return;} docCtx={tipo:"cc",id}; g("doc-tit").textContent="💼 Cuenta de cobro "+(c.numero||""); g("doc-body").innerHTML=docCCPrint(c); ab("ov-doc"); }
+function borrarCC(id){ const c=CUENTAS[id]; if(!c)return; if(!confirm(`¿Eliminar la cuenta de cobro ${c.numero||""} de ${c.tercero?.nombre||""}?`))return; fbdb.ref("cuentas_cobro/"+id).remove().then(()=>toast("🗑 Eliminada")).catch(e=>toast("❌ "+e.message)); }
+function rEgresos(){
+  const arr=Object.entries(CUENTAS).map(([id,c])=>({id,...c}));
+  const firm=arr.filter(c=>c.estado==="firmada"), total=arr.reduce((s,c)=>s+(c.total||0),0), totFirm=firm.reduce((s,c)=>s+(c.total||0),0);
+  g("egr-kpis").innerHTML=[facKpi("az","Cuentas de cobro",arr.length,""),facKpi("ve","Firmadas",firm.length,fmt(totFirm)),facKpi("am","Pendientes de firma",arr.length-firm.length,""),facKpi("corp","Total egresos",fmt(total),"")].join("");
+  const flt=g("egr-flt")?.value||""; let data=arr;
+  if(flt==="firmada")data=data.filter(c=>c.estado==="firmada"); else if(flt==="pend")data=data.filter(c=>c.estado!=="firmada");
+  data.sort((a,b)=>(b.numSeq||0)-(a.numSeq||0));
+  g("egr-tabla").innerHTML = data.length? '<table><thead><tr><th>Nº</th><th>Tercero</th><th>Concepto</th><th>Valor</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+data.map(c=>`<tr>
+    <td style="font-weight:700;color:var(--az)">${c.numero||"—"}</td>
+    <td style="font-size:12px">${c.tercero?.nombre||""}<div style="font-size:10px;color:var(--ts)">${c.tercero?.tipoDoc||"CC"} ${c.tercero?.doc||""} · ${c.tercero?.tipo||""}</div></td>
+    <td style="font-size:12px">${c.concepto||""}${c.periodo?`<div style="font-size:10px;color:var(--ts)">${c.periodo}</div>`:""}</td>
+    <td style="font-weight:700">${fmt(c.total)}</td>
+    <td>${c.estado==="firmada"?'<span class="bg" style="background:#DCFCE7;color:#15803D">✓ Firmada</span>':'<span class="bg" style="background:#FEF3C7;color:#92400E">Pendiente</span>'}</td>
+    <td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="ab a-ed" onclick="verCC('${c.id}')">👁 Ver</button><button class="ab a-wa" onclick="enviarCCLink('${c.id}')">💬 Link</button><button class="ab a-dl" onclick="borrarCC('${c.id}')">🗑</button></div></td>
+  </tr>`).join("")+'</tbody></table>' : '<div class="empty" style="padding:30px"><div class="ei">💼</div><h3>Sin cuentas de cobro</h3><p>Crea la primera con “➕ Nueva cuenta de cobro”.</p></div>';
+  const byT={};
+  arr.forEach(c=>{ const k=(c.tercero?.doc||c.tercero?.nombre||"?"); byT[k]=byT[k]||{nombre:c.tercero?.nombre,doc:c.tercero?.doc,tipoDoc:c.tercero?.tipoDoc,tipo:c.tercero?.tipo,total:0,n:0,firm:0}; byT[k].total+=(c.total||0); byT[k].n++; if(c.estado==="firmada")byT[k].firm++; });
+  const reg=Object.values(byT).sort((a,b)=>b.total-a.total);
+  g("egr-registro").innerHTML = reg.length? '<table><thead><tr><th>Tercero</th><th>Tipo</th><th>Cuentas</th><th>Firmadas</th><th>Total 2026</th><th>Soporte Xubio</th></tr></thead><tbody>'+reg.map(r=>`<tr><td>${r.nombre||""}<div style="font-size:10px;color:var(--ts)">${r.tipoDoc||"CC"} ${r.doc||""}</div></td><td style="font-size:11px">${r.tipo||""}</td><td>${r.n}</td><td style="color:${r.firm===r.n?'#15803D':'#92400E'}">${r.firm}/${r.n}</td><td style="font-weight:700">${fmt(r.total)}</td><td style="font-size:11px">${(r.tipo||"").toLowerCase().includes("proveedor")?"Factura o doc. soporte":"Documento soporte"}</td></tr>`).join("")+'</tbody></table>' : '<div style="padding:14px;color:var(--ts)">Aún no hay egresos cargados.</div>';
+}
+
 // ═══════════ ABRIR MÓDULO ROTATIVO ═══════════
 function abrirRotativo(){
   window.open('CORPOSEPI_Flujo_Rotativo.html','_blank');
@@ -2689,6 +2819,8 @@ fbdb.ref(NFAC+'/config').on('value',s=>{ FACT_CFG=s.val()||{}; });
 fbdb.ref(NFAC+'/facturas').on('value',s=>{ FACTURAS=s.val()||{}; if(document.querySelector('.pg.on')?.id==='pg-factura')rFacturacion(); });
 fbdb.ref(NFAC+'/recibos').on('value',s=>{ RECIBOS=s.val()||{}; if(document.querySelector('.pg.on')?.id==='pg-factura')rFacturacion(); });
 fbdb.ref(NFAC+'/dian').on('value',s=>{ DIAN_FB=s.val()||{}; if(g('ov-dian')?.classList.contains('on'))rDian(); });
+fbdb.ref('cuentas_cobro').on('value',s=>{ CUENTAS=s.val()||{}; if(document.querySelector('.pg.on')?.id==='pg-egresos')rEgresos(); });
+fbdb.ref('rotativo_v1/egresos_cfg').on('value',s=>{ EGR_CFG=s.val()||{}; });
 fbdb.ref('rotativo_v1/obligaciones').on('value',snap=>{ OBLIGACIONES=snap.val()||{}; });
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>

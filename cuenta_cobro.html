@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuenta de Cobro · CORPOSEPI®</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  :root{--az:#163A6B;--azv:#2C6FB5;--ro:#C0392B;--ve:#16A34A;--am:#F59E0B;--gf:#F1F5FA;--gb:#E3E9F0;--ts:#64748B;--tx:#1E293B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#EAF0F7;color:var(--tx);line-height:1.5;padding:14px}
+  .wrap{max-width:580px;margin:0 auto}
+  .head{background:linear-gradient(135deg,var(--az),var(--azv));color:#fff;border-radius:16px 16px 0 0;padding:18px;text-align:center}
+  .head .brand{width:84px;height:84px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:9px;margin:0 auto 6px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .head .brand img{width:100%;height:100%;object-fit:contain}
+  .head h1{font-size:17px}.head p{font-size:12px;opacity:.9}
+  .card{background:#fff;padding:18px}.card:last-child{border-radius:0 0 16px 16px}
+  h2{font-size:15px;color:var(--az);margin-bottom:10px}
+  .doc{background:var(--gf);border-radius:11px;padding:14px;font-size:13px;line-height:1.7}
+  .doc .num{font-weight:800;color:var(--az);font-size:15px}
+  .doc .big{font-size:22px;font-weight:800;color:var(--ro);text-align:center;margin:10px 0}
+  .doc .lb{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#94A3B8;font-weight:700;margin-top:8px}
+  label{font-size:11px;color:var(--ts);font-weight:700;display:block;margin-bottom:3px}
+  input[type=text]{width:100%;padding:10px;border:1.5px solid var(--gb);border-radius:9px;font-size:15px;font-family:inherit}
+  input:focus{outline:none;border-color:var(--azv)}
+  .sigbox{border:2px dashed var(--azv);border-radius:11px;background:#fff;touch-action:none;width:100%;height:170px;display:block}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:12px;color:var(--tx)}
+  .chk input{margin-top:2px;width:18px;height:18px;flex-shrink:0}
+  .btn{border:none;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .b-go{background:var(--ve);color:#fff;width:100%;padding:15px;font-size:16px;margin-top:14px}
+  .b-go:disabled{background:#9CA3AF;cursor:not-allowed}
+  .b-alt{background:#fff;color:var(--az);border:1.5px solid var(--gb);font-size:13px;padding:7px 12px}
+  .msg{text-align:center;padding:40px 20px;color:var(--ts)}.msg .ei{font-size:44px}
+  .ok-box{text-align:center;padding:28px 18px}.ok-box .ei{font-size:52px}
+  .foot{text-align:center;font-size:11px;color:var(--ts);margin-top:14px}
+  .aviso{font-size:12px;color:var(--ts)}
+  .sigwrap{position:relative;margin-top:4px}
+  .sig-ph{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#B6C2D1;font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="brand"><img src="logo-corposepi.png" alt="CORPOSEPI"></div>
+    <h1>CORPOSEPI®</h1><p>Cuenta de cobro</p>
+  </div>
+  <div class="card" id="app"><div class="msg"><div class="ei">⏳</div><p>Cargando…</p></div></div>
+  <div class="foot">Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6 · 📞 320 833 1293</div>
+</div>
+<script>
+const FB={apiKey:"AIzaSyARjZP37yHcNRtIFWXarSVvYJ4ZOChuZ54",authDomain:"corposepi-carnets.firebaseapp.com",databaseURL:"https://corposepi-carnets-default-rtdb.firebaseio.com",projectId:"corposepi-carnets"};
+firebase.initializeApp(FB); const fbdb=firebase.database();
+const g=id=>document.getElementById(id);
+const fmt=v=>"$"+(parseInt(v)||0).toLocaleString("es-CO");
+const fFecha=iso=>{if(!iso)return"—";const p=(""+iso).split("-");return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:iso;};
+const hoyISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const ID=(new URLSearchParams(location.search).get("id")||"").trim();
+let C=null, sigCanvas=null, sigCtx=null, sigVacia=true;
+
+if(!ID){ g("app").innerHTML='<div class="msg"><div class="ei">🔗</div><p>Enlace incompleto. Solicite el link a CORPOSEPI®.</p></div>'; }
+else fbdb.ref("cuentas_cobro/"+ID).on("value",s=>{ C=s.val(); render(); });
+
+function docHTML(c){
+  const t=c.tercero||{};
+  return `<div class="doc">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num">CUENTA DE COBRO ${c.numero||""}</span><span style="font-size:11px;color:var(--ts)">${fFecha(c.fecha)}</span></div>
+    <div class="lb">Señores</div>CORPOSEPI® — Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6
+    <div class="lb">Debe a</div><b>${t.nombre||""}</b> · ${t.tipoDoc||"CC"} ${t.doc||""}${t.tipo?` · ${t.tipo}`:""}
+    <div class="lb">Por concepto de</div>${c.concepto||""}${c.periodo?` · ${c.periodo}`:""}
+    ${(c.items&&c.items.length)?`<div class="lb">Detalle</div>${c.items.map(i=>`• ${i.detalle||""} ${i.cantidad?`(${i.cantidad})`:""} — ${fmt(i.valor)}`).join("<br>")}`:""}
+    <div class="big">${fmt(c.total)}</div>
+    <div style="text-align:center;font-size:11px;color:var(--ts)">La suma de ${fmt(c.total)} m/cte.</div>
+  </div>`;
+}
+function render(){
+  if(!C){ g("app").innerHTML='<div class="msg"><div class="ei">🤔</div><p>No encontramos esta cuenta de cobro.<br>Comuníquese con CORPOSEPI®.</p></div>'; return; }
+  if(C.estado==="firmada" && C.firma){
+    g("app").innerHTML=`<div class="ok-box"><div class="ei">✅</div><h2 style="justify-content:center">Cuenta de cobro firmada</h2>
+      <p class="aviso">Gracias, <b>${C.firma.nombre||C.tercero?.nombre||""}</b>. Su cuenta de cobro quedó firmada el ${fFecha(C.firma.fecha)}.</p></div>
+      ${docHTML(C)}
+      <div style="text-align:center;margin-top:14px"><img src="${C.firma.img}" alt="firma" style="max-width:220px;border-bottom:2px solid var(--tx)"><div style="font-size:12px;margin-top:4px">${C.firma.nombre||""} · ${C.tercero?.tipoDoc||"CC"} ${C.firma.doc||C.tercero?.doc||""}</div></div>`;
+    return;
+  }
+  const t=C.tercero||{};
+  g("app").innerHTML=`
+    <h2>✍️ Revise y firme su cuenta de cobro</h2>
+    ${docHTML(C)}
+    <div style="margin-top:14px"><label>Nombre de quien firma</label><input type="text" id="f-nom" value="${(t.nombre||"").replace(/"/g,'&quot;')}"></div>
+    <div style="margin-top:9px"><label>Documento (${t.tipoDoc||"CC"})</label><input type="text" id="f-doc" value="${(t.doc||"").replace(/"/g,'&quot;')}"></div>
+    <div style="margin-top:12px"><label>Firma (dibuje con el dedo o el mouse)</label>
+      <div class="sigwrap"><canvas id="sig" class="sigbox"></canvas><div class="sig-ph" id="sig-ph">firme aquí</div></div>
+      <div style="text-align:right;margin-top:5px"><button class="btn b-alt" onclick="limpiarFirma()">↻ Limpiar firma</button></div>
+    </div>
+    ${(t.tipo||"").toLowerCase().includes("servicio")?`<label class="chk"><input type="checkbox" id="f-ss"> Declaro que estoy afiliado(a) a seguridad social como trabajador(a) independiente.</label>`:""}
+    <label class="chk"><input type="checkbox" id="f-ok" onchange="chkFirmar()"> Declaro que la información de esta cuenta de cobro es correcta y la firmo de forma voluntaria.</label>
+    <button class="btn b-go" id="firmar" onclick="firmar()" disabled>✍️ Firmar y enviar</button>
+    <p class="aviso" style="text-align:center;margin-top:8px">Al firmar, CORPOSEPI® podrá usar este documento como soporte contable.</p>`;
+  setTimeout(initSig,30);
+}
+function initSig(){
+  sigCanvas=g("sig"); if(!sigCanvas)return;
+  const r=sigCanvas.getBoundingClientRect();
+  sigCanvas.width=r.width; sigCanvas.height=r.height;
+  sigCtx=sigCanvas.getContext("2d"); sigCtx.lineWidth=2.5; sigCtx.lineCap="round"; sigCtx.strokeStyle="#111827";
+  let dibujando=false, px=0, py=0;
+  const pos=e=>{const b=sigCanvas.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return[t.clientX-b.left,t.clientY-b.top];};
+  const start=e=>{e.preventDefault();dibujando=true;[px,py]=pos(e);sigVacia=false;const ph=g("sig-ph");if(ph)ph.style.display="none";};
+  const move=e=>{if(!dibujando)return;e.preventDefault();const[x,y]=pos(e);sigCtx.beginPath();sigCtx.moveTo(px,py);sigCtx.lineTo(x,y);sigCtx.stroke();[px,py]=[x,y];chkFirmar();};
+  const end=()=>{dibujando=false;};
+  sigCanvas.addEventListener("mousedown",start);sigCanvas.addEventListener("mousemove",move);window.addEventListener("mouseup",end);
+  sigCanvas.addEventListener("touchstart",start,{passive:false});sigCanvas.addEventListener("touchmove",move,{passive:false});sigCanvas.addEventListener("touchend",end);
+}
+function limpiarFirma(){ if(sigCtx)sigCtx.clearRect(0,0,sigCanvas.width,sigCanvas.height); sigVacia=true; const ph=g("sig-ph");if(ph)ph.style.display="block"; chkFirmar(); }
+function chkFirmar(){ const b=g("firmar"); if(b) b.disabled=!(g("f-ok")?.checked && !sigVacia && (g("f-nom")?.value||"").trim() && (g("f-doc")?.value||"").trim()); }
+function firmar(){
+  if(sigVacia){alert("Por favor dibuje su firma.");return;}
+  const nom=(g("f-nom").value||"").trim(), doc=(g("f-doc").value||"").trim();
+  if(!nom||!doc){alert("Complete nombre y documento.");return;}
+  const img=sigCanvas.toDataURL("image/png");
+  g("firmar").disabled=true; g("firmar").textContent="Firmando…";
+  const firma={nombre:nom, doc, img, fecha:hoyISO(), ss: g("f-ss")?!!g("f-ss").checked:null};
+  fbdb.ref("cuentas_cobro/"+ID).update({estado:"firmada", firma})
+    .then(()=>{/* onValue re-renderiza a la pantalla de firmada */})
+    .catch(e=>{alert("❌ No se pudo firmar: "+e.message); g("firmar").disabled=false; g("firmar").textContent="✍️ Firmar y enviar";});
+}
+</script>
+</body>
+</html>
