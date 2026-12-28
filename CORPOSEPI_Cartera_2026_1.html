@@ -870,12 +870,22 @@ tr:hover td{background:#f7faff}
   <div class="mo-h"><h2>📋 Facturación a la DIAN</h2><button class="mo-x" onclick="c('ov-dian')">✕</button></div>
   <div class="mo-b">
     <div style="font-size:12px;color:var(--ts);margin-bottom:8px">Lista de lo que debes <b>facturar a la DIAN</b> (pensiones + matrícula del año, excluidas de IVA). Factúralo en <b>Xubio</b> y marca ✓ cada una. Marca también las que ya facturaste (incluido el <b>anticipo de diciembre 2025</b>) para que salgan de "por facturar".</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <select id="dian-scope" onchange="dianSetScope(this.value)" style="padding:7px;border:1px solid var(--gb);border-radius:8px;font-size:12px">
         <option value="anio">📆 Todo el año — por facturar (cierre)</option>
         <option value="mes">Solo este mes</option>
       </select>
+      <select id="dian-concepto" onchange="dianSetConcepto(this.value)" style="padding:7px;border:1px solid var(--gb);border-radius:8px;font-size:12px">
+        <option value="">Todos los conceptos</option>
+        <option value="matricula">Solo matrícula</option>
+        <option value="pension">Solo pensiones</option>
+      </select>
       <button class="btn b-o b-sm" onclick="copiarDianTodo()">📋 Copiar pendientes</button>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;background:#FFF7E6;border:1px solid #FCD34D;border-radius:8px;padding:7px 9px">
+      <span style="font-size:11px;color:#92400E;flex:1">Para el anticipo de dic-2025: filtra <b>Solo matrícula</b> y marca en lote las que ya facturaste en 2025.</span>
+      <button class="btn b-v b-sm" onclick="dianMarcarVisibles(true)">✓ Marcar visibles</button>
+      <button class="btn b-o b-sm" onclick="dianMarcarVisibles(false)">✗ Desmarcar</button>
     </div>
     <div id="dian-prog" style="font-weight:800;color:var(--az);margin-bottom:10px;font-size:13px"></div>
     <div id="dian-lista"></div>
@@ -2595,18 +2605,30 @@ function anularFactura(id){
 }
 
 // ═══════════ FACTURACIÓN A LA DIAN (vía Xubio) ═══════════
-let dianScope="anio";
+let dianScope="anio", dianConcepto="";
 function dianSetScope(v){ dianScope=v; rDian(); }
+function dianSetConcepto(v){ dianConcepto=v; rDian(); }
 function dianLista(){
   const ym=`${ANIO}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
-  const base=Object.values(facAll()).filter(x=> x.estado!=="borrador" && x.estado!=="anulada");
+  let base=Object.values(facAll()).filter(x=> x.estado!=="borrador" && x.estado!=="anulada");
+  if(dianConcepto) base=base.filter(x=>x.tipo===dianConcepto);
   const lista = dianScope==="mes"
     ? base.filter(x=> x.tipo==="pension" ? x.mesKey===ym : ((x.fechaEmision||"").slice(0,7)===ym || !DIAN_FB[x.id]))
     : base; // todo el año (muestra todas; destaca las pendientes)
   return lista.sort((a,b)=> (a.nombre||"").localeCompare(b.nombre||"") || (a.tipo>b.tipo?1:a.tipo<b.tipo?-1:0) || ((a.mesKey||"zzz")<(b.mesKey||"zzz")?-1:1));
 }
+// Marca/desmarca en lote TODAS las facturas visibles (según el filtro actual)
+function dianMarcarVisibles(ch){
+  const lista=dianLista(); if(!lista.length){toast("No hay facturas visibles");return;}
+  const falta=lista.filter(x=> ch ? !DIAN_FB[x.id] : !!DIAN_FB[x.id]);
+  if(!falta.length){toast(ch?"Ya están todas marcadas":"Ya están todas sin marcar");return;}
+  if(!confirm(`¿${ch?"Marcar como facturadas en DIAN":"Desmarcar"} ${falta.length} factura(s) visible(s)?`))return;
+  const updates={};
+  falta.forEach(x=>{ updates[`${NFAC}/dian/${x.id}`]= ch?hoy():null; });
+  fbdb.ref().update(updates).then(()=>toast(`${ch?"✅ Marcadas":"✗ Desmarcadas"} ${falta.length}`)).catch(e=>toast("❌ "+e.message));
+}
 function dianTexto(x){ return `${x.nombre} | CC/NIT ${x.cc} | ${x.concepto} | ${fmt(x.valor)} (excluido de IVA)`; }
-function abrirDian(){ dianScope="anio"; const s=g("dian-scope"); if(s)s.value="anio"; rDian(); ab("ov-dian"); }
+function abrirDian(){ dianScope="anio"; dianConcepto=""; const s=g("dian-scope"); if(s)s.value="anio"; const c=g("dian-concepto"); if(c)c.value=""; rDian(); ab("ov-dian"); }
 function rDian(){
   const lista=dianLista();
   const pend=lista.filter(x=>!DIAN_FB[x.id]), pendMonto=pend.reduce((s,x)=>s+(x.valor||0),0);
