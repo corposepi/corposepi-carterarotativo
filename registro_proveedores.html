@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro de Proveedores · CORPOSEPI®</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  :root{--az:#163A6B;--azv:#2C6FB5;--ro:#C0392B;--ve:#16A34A;--am:#F59E0B;--gf:#F1F5FA;--gb:#E3E9F0;--ts:#64748B;--tx:#1E293B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#EAF0F7;color:var(--tx);line-height:1.5;padding:14px}
+  .wrap{max-width:600px;margin:0 auto}
+  .head{background:linear-gradient(135deg,var(--az),var(--azv));color:#fff;border-radius:16px 16px 0 0;padding:18px;text-align:center}
+  .head .brand{width:78px;height:78px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:9px;margin:0 auto 6px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .head .brand img{width:100%;height:100%;object-fit:contain}
+  .head h1{font-size:17px}.head p{font-size:12px;opacity:.9}
+  .card{background:#fff;padding:18px}.card:last-child{border-radius:0 0 16px 16px}
+  h2{font-size:15px;color:var(--az);margin-bottom:4px}
+  .sub{font-size:12.5px;color:var(--ts);margin-bottom:14px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ff{margin-bottom:11px}
+  label{font-size:11px;color:var(--ts);font-weight:700;display:block;margin-bottom:3px}
+  label .req{color:var(--ro)}
+  input,select{width:100%;padding:10px;border:1.5px solid var(--gb);border-radius:9px;font-size:15px;font-family:inherit;background:#fff}
+  input:focus,select:focus{outline:none;border-color:var(--azv)}
+  .hint{font-size:10.5px;color:var(--ts);margin-top:3px}
+  .seg{display:flex;gap:8px;margin-top:2px}
+  .seg label{flex:1;border:1.5px solid var(--gb);border-radius:9px;padding:9px;text-align:center;font-size:13px;cursor:pointer;color:var(--tx);font-weight:600}
+  .seg input{display:none}
+  .seg input:checked+span{color:var(--azv)}
+  .seg label:has(input:checked){border-color:var(--azv);background:#EFF6FF}
+  .btn{border:none;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .b-go{background:var(--ve);color:#fff;width:100%;padding:15px;font-size:16px;margin-top:8px}
+  .b-go:disabled{background:#9CA3AF;cursor:not-allowed}
+  .b-alt{background:#fff;color:var(--az);border:1.5px solid var(--gb);font-size:13px;padding:9px 14px}
+  .foot{text-align:center;font-size:11px;color:var(--ts);margin-top:14px}
+  .foot a{color:#94A3B8;text-decoration:none;cursor:pointer}
+  .ok-box{text-align:center;padding:30px 18px}.ok-box .ei{font-size:52px;margin-bottom:6px}
+  .ok-box h2{font-size:18px;margin-bottom:6px}
+  details{margin:4px 0 12px;border:1px dashed var(--gb);border-radius:9px;padding:8px 11px}
+  summary{font-size:12.5px;color:var(--az);font-weight:700;cursor:pointer}
+  /* admin */
+  .adm{max-width:960px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th,td{border:1px solid var(--gb);padding:6px 8px;text-align:left;white-space:nowrap}
+  th{background:var(--az);color:#fff;font-size:11px}
+  tr:nth-child(even) td{background:#F8FAFC}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--az);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:99;opacity:0;transition:.3s;pointer-events:none}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const FB={apiKey:"AIzaSyARjZP37yHcNRtIFWXarSVvYJ4ZOChuZ54",authDomain:"corposepi-carnets.firebaseapp.com",databaseURL:"https://corposepi-carnets-default-rtdb.firebaseio.com",projectId:"corposepi-carnets"};
+firebase.initializeApp(FB); const fbdb=firebase.database();
+const g=id=>document.getElementById(id);
+const esc=s=>(s==null?"":(""+s)).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+const fmt=v=>"$"+(parseInt(v)||0).toLocaleString("es-CO");
+const ADMIN_PIN="cse2026"; // ← cámbialo cuando quieras (está a la vista en el código, es solo un filtro rápido)
+let toastT;
+function toast(m){const t=g("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2600);}
+
+const HEAD=`<div class="head"><div class="brand"><img src="logo-corposepi.png" alt="CORPOSEPI" onerror="this.style.display='none'"></div><h1>CORPOSEPI®</h1><p>Registro de proveedores y profesionales</p></div>`;
+const FOOTBRAND=`<div class="foot">Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6 · 📞 320 833 1293<br><a id="admlink">·</a></div>`;
+
+// ---------- FORMULARIO PÚBLICO ----------
+function vistaForm(){
+  g("root").innerHTML = HEAD + `
+  <div class="card">
+    <h2>Diligencie sus datos</h2>
+    <div class="sub">Con estos datos CORPOSEPI genera su <b>documento soporte</b> ante la DIAN. Tómese un minuto; los campos con <span style="color:var(--ro)">*</span> son obligatorios.</div>
+
+    <div class="ff"><label>Tipo de documento <span class="req">*</span></label>
+      <select id="f-tipodoc">
+        <option value="13-Cédula de Ciudadanía">Cédula de ciudadanía</option>
+        <option value="22-Cédula de Extranjería">Cédula de extranjería</option>
+        <option value="31-NIT">NIT</option>
+        <option value="41-Pasaporte">Pasaporte</option>
+      </select></div>
+    <div class="ff"><label>Número de documento <span class="req">*</span></label><input id="f-doc" inputmode="numeric" placeholder="Sin puntos ni comas"></div>
+
+    <div class="row">
+      <div class="ff"><label>Primer apellido <span class="req">*</span></label><input id="f-ap1"></div>
+      <div class="ff"><label>Segundo apellido</label><input id="f-ap2"></div>
+    </div>
+    <div class="row">
+      <div class="ff"><label>Primer nombre <span class="req">*</span></label><input id="f-no1"></div>
+      <div class="ff"><label>Otros nombres</label><input id="f-no2"></div>
+    </div>
+
+    <div class="ff"><label>Profesión / título</label><input id="f-prof" placeholder="Ej. Licenciado(a) en…"></div>
+
+    <div class="ff"><label>Dirección <span class="req">*</span></label><input id="f-dir" placeholder="Ej. Calle 2 Sur No 1A-03"></div>
+    <div class="row">
+      <div class="ff"><label>Municipio</label><input id="f-mun" value="Madrid"></div>
+      <div class="ff"><label>Departamento</label><input id="f-dep" value="Cundinamarca"></div>
+    </div>
+    <div class="row">
+      <div class="ff"><label>Celular <span class="req">*</span></label><input id="f-tel" inputmode="numeric" placeholder="Para enviarle la cuenta de cobro"></div>
+      <div class="ff"><label>Email</label><input id="f-email" inputmode="email"></div>
+    </div>
+
+    <div class="ff"><label>Tipo de vínculo</label>
+      <select id="f-tipo">
+        <option>Prestación de servicios</option>
+        <option>Servicios por horas/días</option>
+        <option>Proveedor</option>
+      </select></div>
+
+    <div class="ff"><label>¿Es declarante de renta?</label>
+      <div class="seg">
+        <label><input type="radio" name="dec" value="no" checked><span>NO declarante</span></label>
+        <label><input type="radio" name="dec" value="si"><span>Sí declara</span></label>
+      </div>
+      <div class="hint">Si no está seguro, deje "NO declarante".</div>
+    </div>
+
+    <details><summary>Valor del cobro (opcional)</summary>
+      <div class="ff" style="margin-top:8px"><label>Valor mensual aproximado</label><input id="f-valor" inputmode="numeric" placeholder="Ej. 2100000 (opcional)"></div>
+    </details>
+
+    <button class="btn b-go" id="f-send" onclick="enviar()">✓ Enviar mis datos</button>
+  </div>` + FOOTBRAND;
+  g("admlink").onclick=()=>pedirPin();
+}
+
+function val(id){return (g(id).value||"").trim();}
+function enviar(){
+  const doc=val("f-doc"), ap1=val("f-ap1"), no1=val("f-no1"), dir=val("f-dir"), tel=val("f-tel");
+  if(!doc){toast("⚠ Falta el número de documento");return;}
+  if(!ap1){toast("⚠ Falta el primer apellido");return;}
+  if(!no1){toast("⚠ Falta el primer nombre");return;}
+  if(!dir){toast("⚠ Falta la dirección");return;}
+  if(!tel){toast("⚠ Falta el celular");return;}
+  const nombre=[no1,val("f-no2"),ap1,val("f-ap2")].filter(Boolean).join(" ");
+  const rec={
+    tipoDoc:val("f-tipodoc"), doc,
+    primerApellido:ap1, segundoApellido:val("f-ap2"), primerNombre:no1, otrosNombres:val("f-no2"),
+    nombre, profesion:val("f-prof"),
+    direccion:dir, municipio:val("f-mun"), departamento:val("f-dep"),
+    tel, email:val("f-email"),
+    tipo:g("f-tipo").value,
+    noDeclarante: document.querySelector('input[name=dec]:checked').value==="no",
+    valorAprox: parseInt((val("f-valor")||"").replace(/\D/g,""))||0,
+    creado: Date.now(), origen:"autoregistro"
+  };
+  g("f-send").disabled=true; g("f-send").textContent="Enviando…";
+  fbdb.ref("terceros/t_"+doc.replace(/\D/g,"")).set(rec)
+    .then(()=>vistaOk(nombre))
+    .catch(e=>{toast("❌ "+e.message); g("f-send").disabled=false; g("f-send").textContent="✓ Enviar mis datos";});
+}
+function vistaOk(nombre){
+  g("root").innerHTML = HEAD + `<div class="card"><div class="ok-box">
+    <div class="ei">✅</div><h2>¡Datos recibidos!</h2>
+    <p style="color:var(--ts)">Gracias, <b>${esc(nombre)}</b>. CORPOSEPI ya tiene sus datos para el documento soporte.</p>
+    <button class="btn b-alt" style="margin-top:16px" onclick="vistaForm()">Registrar otra persona</button>
+  </div></div>` + FOOTBRAND;
+  g("admlink").onclick=()=>pedirPin();
+}
+
+// ---------- ADMIN ----------
+function pedirPin(){ const p=prompt("PIN de administración:"); if(p===null)return; if(p===ADMIN_PIN)vistaAdmin(); else toast("PIN incorrecto"); }
+let REG={};
+function vistaAdmin(){
+  g("root").className="wrap adm";
+  g("root").innerHTML = HEAD + `<div class="card">
+    <h2>Administración · Terceros registrados</h2>
+    <div class="sub" id="adm-count">Cargando…</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="btn b-alt" onclick="copiarLink()">🔗 Copiar link del formulario</button>
+      <button class="btn b-alt" onclick="whatsLink()">🟢 Compartir por WhatsApp</button>
+      <button class="btn b-alt" onclick="exportCSV()">⬇ Exportar CSV (para Xubio)</button>
+      <button class="btn b-alt" onclick="vistaForm();g('root').className='wrap'">← Volver al formulario</button>
+    </div>
+    <div style="overflow:auto" id="adm-tabla"></div>
+  </div>` + FOOTBRAND;
+  g("admlink").onclick=()=>pedirPin();
+  fbdb.ref("terceros").on("value",s=>{ REG=s.val()||{}; pintarTabla(); });
+}
+function pintarTabla(){
+  const arr=Object.entries(REG).map(([k,v])=>({k,...v})).sort((a,b)=>(b.creado||0)-(a.creado||0));
+  g("adm-count").textContent = arr.length+" registrado(s)";
+  if(!arr.length){ g("adm-tabla").innerHTML='<p style="color:var(--ts);padding:20px 0">Aún no hay registros. Comparte el link con los profes.</p>'; return; }
+  g("adm-tabla").innerHTML='<table><thead><tr><th>Documento</th><th>Nombre completo</th><th>Profesión</th><th>Dirección</th><th>Municipio</th><th>Celular</th><th>Email</th><th>Vínculo</th><th>Declarante</th><th></th></tr></thead><tbody>'+
+    arr.map(r=>`<tr>
+      <td>${esc(r.tipoDoc||"").split("-")[0]} ${esc(r.doc)}</td>
+      <td>${esc(r.nombre)}</td><td>${esc(r.profesion||"")}</td>
+      <td>${esc(r.direccion||"")}</td><td>${esc(r.municipio||"")}</td>
+      <td>${esc(r.tel||"")}</td><td>${esc(r.email||"")}</td>
+      <td>${esc(r.tipo||"")}</td><td>${r.noDeclarante?"NO":"Sí"}</td>
+      <td><a style="color:var(--ro);cursor:pointer" onclick="borrar('${r.k}','${esc(r.nombre)}')">🗑</a></td>
+    </tr>`).join("")+'</tbody></table>';
+}
+function borrar(k,nom){ if(!confirm("¿Eliminar el registro de "+nom+"?"))return; fbdb.ref("terceros/"+k).remove().then(()=>toast("Eliminado")); }
+function copiarLink(){ const url=location.href.split("#")[0]; navigator.clipboard.writeText(url).then(()=>toast("Link copiado")).catch(()=>prompt("Copie el link:",url)); }
+function whatsLink(){ const url=location.href.split("#")[0];
+  const msg="Cordial saludo 🙏 CORPOSEPI® le solicita registrar sus datos para su documento soporte (DIAN). Por favor diligencie este formulario:\n"+url+"\n¡Gracias!";
+  window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }
+function exportCSV(){
+  const arr=Object.values(REG).sort((a,b)=>(a.primerApellido||"").localeCompare(b.primerApellido||""));
+  const cols=["Tipo documento","Número documento","Primer apellido","Segundo apellido","Primer nombre","Otros nombres","Nombre completo","Profesión","Dirección","Municipio","Departamento","Celular","Email","Tipo de vínculo","Declarante de renta","Valor aprox"];
+  const esccsv=s=>'"'+(""+(s==null?"":s)).replace(/"/g,'""')+'"';
+  const rows=arr.map(r=>[r.tipoDoc,r.doc,r.primerApellido,r.segundoApellido,r.primerNombre,r.otrosNombres,r.nombre,r.profesion,r.direccion,r.municipio,r.departamento,r.tel,r.email,r.tipo,(r.noDeclarante?"NO declarante":"Declarante"),(r.valorAprox||"")].map(esccsv).join(","));
+  const csv="\uFEFF"+cols.map(esccsv).join(",")+"\n"+rows.join("\n");
+  const a=document.createElement("a"); a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);
+  a.download="proveedores_corposepi.csv"; a.click(); toast("CSV descargado");
+}
+
+// init
+if(location.hash==="#admin") pedirPin(); else vistaForm();
+</script>
+</body>
+</html>
