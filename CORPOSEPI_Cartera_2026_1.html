@@ -958,6 +958,7 @@ tr:hover td{background:#f7faff}
       <div class="ff"><label>Tipo de tercero</label><select id="cc-tipo"><option>Servicios por horas/días</option><option>Prestación de servicios</option><option>Proveedor</option></select></div>
       <div class="ff"><label>Celular (para el link)</label><input id="cc-tel" placeholder="300..."></div>
     </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:8px 0;color:var(--tx)"><input type="checkbox" id="cc-nodec" checked style="margin-top:2px;width:17px;height:17px"> El tercero es <b>NO declarante de renta</b> (agrega la declaración jurada en la cuenta de cobro)</label>
     <div class="ff"><label>Concepto</label><input id="cc-concepto" placeholder="Ej: Clases de inglés, arriendo, materiales…"></div>
     <div class="fg c2">
       <div class="ff"><label>Periodo</label><input id="cc-periodo" placeholder="Ej: Noviembre 2026"></div>
@@ -2765,7 +2766,7 @@ function ccLink(id){ const base=location.origin+location.pathname.replace(/[^/]*
 function abrirCC(){
   g("cc-tit").textContent="➕ Nueva cuenta de cobro";
   ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-periodo","cc-valor"].forEach(x=>g(x).value="");
-  g("cc-tipodoc").value="CC"; g("cc-tipo").value="Servicios por horas/días";
+  g("cc-tipodoc").value="CC"; g("cc-tipo").value="Servicios por horas/días"; g("cc-nodec").checked=true;
   const seen={}, opts=[];
   Object.values(CUENTAS).forEach(c=>{ const t=c.tercero||{}; if(t.nombre&&!seen[t.doc]){seen[t.doc]=t; opts.push(`<option value="${(t.nombre||'').replace(/"/g,'&quot;')}">`);} });
   g("cc-terceros").innerHTML=opts.join(""); window._ccTerceros=seen;
@@ -2784,7 +2785,7 @@ function guardarCC(){
   const seq=parseInt(EGR_CFG.consecutivo)||1, numero=`CC-${String(seq).padStart(4,"0")}`, id="cc_"+Date.now();
   const c={numero, numSeq:seq, estado:"enviada", fecha:hoy(),
     tercero:{nombre:nom, tipoDoc:g("cc-tipodoc").value, doc, tipo:g("cc-tipo").value, tel:(g("cc-tel").value||"").trim()},
-    concepto, periodo:(g("cc-periodo").value||"").trim(), total:valor, tipoSoporte:"documento_soporte"};
+    concepto, periodo:(g("cc-periodo").value||"").trim(), total:valor, tipoSoporte:"documento_soporte", noDeclarante:!!g("cc-nodec").checked};
   const updates={}; updates["cuentas_cobro/"+id]=c; updates[EGRN+"/consecutivo"]=seq+1;
   fbdb.ref().update(updates).then(()=>{ toast("✅ Cuenta de cobro "+numero+" creada"); c2("ov-cc"); enviarCCLink(id,c); }).catch(e=>toast("❌ "+e.message));
 }
@@ -2796,17 +2797,34 @@ function enviarCCLink(id,cObj){
   const msg=`Cordial saludo, *${cc.tercero?.nombre||""}* 🙏\n\nCORPOSEPI® le comparte su *cuenta de cobro ${cc.numero||""}* por *${fmt(cc.total)}* (${cc.concepto||""}${cc.periodo?" · "+cc.periodo:""}).\n\nPor favor revísela y *fírmela* en este enlace:\n🔗 ${ccLink(id)}\n\n¡Gracias! 📞 320 833 1293\n_CORPOSEPI®_`;
   window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`,"_blank");
 }
+function fechaLarga(iso){ if(!iso)return""; const [y,m,d]=(""+iso).split("-"); return `${parseInt(d)} de ${(MESES_L[(parseInt(m)||1)-1]||"").toLowerCase()} de ${y}`; }
+function numLetras(n){
+  n=Math.round(n||0); if(n===0) return "Cero pesos m/cte.";
+  const uni=["","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve","veinte","veintiuno","veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve"];
+  const dec=["","","","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"];
+  const cen=["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
+  function h999(x){ if(x===0)return""; if(x===100)return"cien"; let s=""; const c=Math.floor(x/100), dd=x%100, dz=Math.floor(dd/10), u=x%10; if(c)s+=cen[c]+" "; if(dd<30)s+=uni[dd]; else{ s+=dec[dz]; if(u)s+=" y "+uni[u]; } return s.trim(); }
+  let pal=""; const millones=Math.floor(n/1000000), miles=Math.floor((n%1000000)/1000), resto=n%1000;
+  if(millones) pal += millones===1 ? "un millón " : h999(millones)+" millones ";
+  if(miles) pal += miles===1 ? "mil " : h999(miles)+" mil ";
+  if(resto) pal += h999(resto)+" ";
+  pal=pal.trim(); pal=pal.charAt(0).toUpperCase()+pal.slice(1);
+  return pal+" pesos m/cte.";
+}
 function docCCPrint(c){
   const t=c.tercero||{};
   return `<div class="doc">
     ${docHead("CUENTA DE COBRO", c.numero||"", c.fecha, "")}
-    <div class="doc-adq"><div class="lb">Señores</div><b>CORPOSEPI®</b> · NIT 901.898.846-6 · Madrid, Cundinamarca</div>
+    <div style="font-size:12px;color:var(--ts);margin-bottom:8px">Madrid, Cundinamarca, ${fechaLarga(c.fecha)}</div>
+    <div class="doc-adq"><div class="lb">Debe a</div><b>CORPOSEPI®</b> · Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6</div>
     <div style="margin:12px 0;font-size:13px;line-height:1.9">
       <b>${t.nombre||""}</b>, identificado(a) con ${t.tipoDoc||"CC"} <b>${t.doc||""}</b>${t.tipo?` (${t.tipo})`:""}, cobra a CORPOSEPI® la suma de:
-      <div style="text-align:center;font-size:22px;font-weight:800;color:var(--az);margin:10px 0">${fmt(c.total)}</div>
-      por concepto de <b>${c.concepto||""}</b>${c.periodo?` — ${c.periodo}`:""}.
+      <div style="text-align:center;font-size:22px;font-weight:800;color:var(--az);margin:8px 0">${fmt(c.total)}</div>
+      <div style="text-align:center;font-size:12px;color:#475569;font-style:italic">${numLetras(c.total)}</div>
+      <div style="margin-top:10px">Por concepto de <b>${c.concepto||""}</b>${c.periodo?` — ${c.periodo}`:""}.</div>
     </div>
-    <div style="margin-top:20px">${(c.estado==="firmada"&&c.firma)?`<img src="${c.firma.img}" style="max-width:220px;border-bottom:2px solid var(--tx)"><div style="font-size:12px;margin-top:3px">${c.firma.nombre||""} · ${t.tipoDoc||"CC"} ${c.firma.doc||t.doc||""} · Firmado ${fFecha(c.firma.fecha)}</div>`:`<div style="color:#B91C1C;font-weight:700">⏳ Pendiente de firma del tercero</div>`}</div>
+    ${c.noDeclarante?`<div style="font-size:11.5px;color:#475569;background:var(--gf);border-radius:8px;padding:9px 11px;margin:8px 0">Manifiesto bajo la gravedad de juramento que <b>NO soy declarante de renta</b>. Así mismo, declaro que no se tomarán costos o deducciones asociados a dichas rentas con esta cuenta de cobro.</div>`:""}
+    <div style="margin-top:20px">${(c.estado==="firmada"&&c.firma)?`Cordialmente,<br><img src="${c.firma.img}" style="max-width:220px;border-bottom:2px solid var(--tx);margin-top:4px"><div style="font-size:12px;margin-top:3px"><b>${(c.firma.nombre||"").toUpperCase()}</b><br>${t.tipoDoc||"CC"} ${c.firma.doc||t.doc||""}${t.tel?` · Cel: ${t.tel}`:""}<br>Firmado ${fFecha(c.firma.fecha)}</div>`:`<div style="color:#B91C1C;font-weight:700">⏳ Pendiente de firma del tercero</div>`}</div>
     <div class="doc-note">Documento soporte en adquisiciones a no obligados a facturar — para cargar en Xubio y transmitir a la DIAN. 📞 320 833 1293</div>
   </div>`;
 }

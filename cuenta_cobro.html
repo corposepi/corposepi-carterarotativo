@@ -55,6 +55,21 @@ const g=id=>document.getElementById(id);
 const fmt=v=>"$"+(parseInt(v)||0).toLocaleString("es-CO");
 const fFecha=iso=>{if(!iso)return"—";const p=(""+iso).split("-");return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:iso;};
 const hoyISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const _MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function fechaLarga(iso){ if(!iso)return""; const [y,m,d]=(""+iso).split("-"); return `${parseInt(d)} de ${_MESES[(parseInt(m)||1)-1]||""} de ${y}`; }
+function numLetras(n){
+  n=Math.round(n||0); if(n===0) return "Cero pesos m/cte.";
+  const uni=["","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve","veinte","veintiuno","veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve"];
+  const dec=["","","","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"];
+  const cen=["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
+  function h999(x){ if(x===0)return""; if(x===100)return"cien"; let s=""; const c=Math.floor(x/100), dd=x%100, dz=Math.floor(dd/10), u=x%10; if(c)s+=cen[c]+" "; if(dd<30)s+=uni[dd]; else{ s+=dec[dz]; if(u)s+=" y "+uni[u]; } return s.trim(); }
+  let pal=""; const millones=Math.floor(n/1000000), miles=Math.floor((n%1000000)/1000), resto=n%1000;
+  if(millones) pal += millones===1 ? "un millón " : h999(millones)+" millones ";
+  if(miles) pal += miles===1 ? "mil " : h999(miles)+" mil ";
+  if(resto) pal += h999(resto)+" ";
+  pal=pal.trim(); pal=pal.charAt(0).toUpperCase()+pal.slice(1);
+  return pal+" pesos m/cte.";
+}
 const ID=(new URLSearchParams(location.search).get("id")||"").trim();
 let C=null, sigCanvas=null, sigCtx=null, sigVacia=true;
 
@@ -64,13 +79,13 @@ else fbdb.ref("cuentas_cobro/"+ID).on("value",s=>{ C=s.val(); render(); });
 function docHTML(c){
   const t=c.tercero||{};
   return `<div class="doc">
-    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num">CUENTA DE COBRO ${c.numero||""}</span><span style="font-size:11px;color:var(--ts)">${fFecha(c.fecha)}</span></div>
-    <div class="lb">Señores</div>CORPOSEPI® — Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6
-    <div class="lb">Debe a</div><b>${t.nombre||""}</b> · ${t.tipoDoc||"CC"} ${t.doc||""}${t.tipo?` · ${t.tipo}`:""}
-    <div class="lb">Por concepto de</div>${c.concepto||""}${c.periodo?` · ${c.periodo}`:""}
-    ${(c.items&&c.items.length)?`<div class="lb">Detalle</div>${c.items.map(i=>`• ${i.detalle||""} ${i.cantidad?`(${i.cantidad})`:""} — ${fmt(i.valor)}`).join("<br>")}`:""}
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num">CUENTA DE COBRO ${c.numero||""}</span><span style="font-size:11px;color:var(--ts)">Madrid, ${fechaLarga(c.fecha)}</span></div>
+    <div class="lb">Debe a</div>CORPOSEPI® — Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6
+    <div style="margin-top:8px"><b>${t.nombre||""}</b>, identificado(a) con ${t.tipoDoc||"CC"} ${t.doc||""}${t.tipo?` (${t.tipo})`:""}, cobra a CORPOSEPI® la suma de:</div>
     <div class="big">${fmt(c.total)}</div>
-    <div style="text-align:center;font-size:11px;color:var(--ts)">La suma de ${fmt(c.total)} m/cte.</div>
+    <div style="text-align:center;font-size:11.5px;color:var(--ts);font-style:italic">${numLetras(c.total)}</div>
+    <div style="margin-top:8px">Por concepto de <b>${c.concepto||""}</b>${c.periodo?` — ${c.periodo}`:""}.</div>
+    ${c.noDeclarante?`<div style="font-size:11.5px;color:#475569;background:#fff;border:1px solid var(--gb);border-radius:8px;padding:9px 11px;margin-top:10px">Manifiesto bajo la gravedad de juramento que <b>NO soy declarante de renta</b>. Así mismo, declaro que no se tomarán costos o deducciones asociados a dichas rentas con esta cuenta de cobro.</div>`:""}
   </div>`;
 }
 function render(){
