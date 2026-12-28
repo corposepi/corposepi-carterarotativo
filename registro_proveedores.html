@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Registro de Proveedores · CORPOSEPI®</title>
+<title>Registro de Docentes y Proveedores · CORPOSEPI®</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
@@ -64,7 +64,7 @@ const ADMIN_PIN="cse2026"; // ← cámbialo cuando quieras (está a la vista en 
 let toastT;
 function toast(m){const t=g("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2600);}
 
-const HEAD=`<div class="head"><div class="brand"><img src="logo-corposepi.png" alt="CORPOSEPI" onerror="this.style.display='none'"></div><h1>CORPOSEPI®</h1><p>Registro de proveedores y profesionales</p></div>`;
+const HEAD=`<div class="head"><div class="brand"><img src="logo-corposepi.png" alt="CORPOSEPI" onerror="this.style.display='none'"></div><h1>CORPOSEPI®</h1><p>Registro de docentes y/o proveedores</p></div>`;
 const FOOTBRAND=`<div class="foot">Corp. de Servicios Educativos Pensamiento e Innovación · NIT 901.898.846-6 · 📞 320 833 1293<br><a id="admlink">·</a></div>`;
 
 // ---------- FORMULARIO PÚBLICO ----------
