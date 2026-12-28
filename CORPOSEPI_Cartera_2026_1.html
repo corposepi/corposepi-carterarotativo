@@ -867,11 +867,17 @@ tr:hover td{background:#f7faff}
 <!-- MODAL: TRASLADO A DIAN (solución gratuita) -->
 <div class="ov" id="ov-dian">
 <div class="modal" style="max-width:660px">
-  <div class="mo-h"><h2>📋 Traslado a la DIAN (este mes)</h2><button class="mo-x" onclick="c('ov-dian')">✕</button></div>
+  <div class="mo-h"><h2>📋 Facturación a la DIAN</h2><button class="mo-x" onclick="c('ov-dian')">✕</button></div>
   <div class="mo-b">
-    <div style="font-size:12px;color:var(--ts);margin-bottom:8px">Copia cada factura al portal gratuito de la DIAN y marca "✓ Ya en DIAN" para llevar la cuenta. Servicio educativo <b>excluido de IVA</b>.</div>
-    <div id="dian-prog" style="font-weight:800;color:var(--az);margin-bottom:8px"></div>
-    <button class="btn b-o b-sm" onclick="copiarDianTodo()" style="margin-bottom:10px">📋 Copiar lista completa</button>
+    <div style="font-size:12px;color:var(--ts);margin-bottom:8px">Lista de lo que debes <b>facturar a la DIAN</b> (pensiones + matrícula del año, excluidas de IVA). Factúralo en <b>Xubio</b> y marca ✓ cada una. Marca también las que ya facturaste (incluido el <b>anticipo de diciembre 2025</b>) para que salgan de "por facturar".</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <select id="dian-scope" onchange="dianSetScope(this.value)" style="padding:7px;border:1px solid var(--gb);border-radius:8px;font-size:12px">
+        <option value="anio">📆 Todo el año — por facturar (cierre)</option>
+        <option value="mes">Solo este mes</option>
+      </select>
+      <button class="btn b-o b-sm" onclick="copiarDianTodo()">📋 Copiar pendientes</button>
+    </div>
+    <div id="dian-prog" style="font-weight:800;color:var(--az);margin-bottom:10px;font-size:13px"></div>
     <div id="dian-lista"></div>
   </div>
   <div class="mo-f"><button class="btn b-o" onclick="c('ov-dian')">Cerrar</button></div>
@@ -2588,33 +2594,42 @@ function anularFactura(id){
   fbdb.ref().update(updates).then(()=>toast("🚫 Factura anulada")).catch(e=>toast("❌ "+e.message));
 }
 
-// ═══════════ TRASLADO A LA DIAN (solución gratuita) ═══════════
-function dianMesLista(){
-  const anio=ANIO, ym=`${anio}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
-  return Object.values(facAll()).filter(x=> x.estado!=="borrador" && x.estado!=="anulada" && (
-    x.tipo==="pension" ? x.mesKey===ym :
-    x.tipo==="matricula" ? !DIAN_FB[x.id] :
-    ((x.fechaEmision||"").slice(0,7)===ym || !DIAN_FB[x.id])
-  )).sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||""));
+// ═══════════ FACTURACIÓN A LA DIAN (vía Xubio) ═══════════
+let dianScope="anio";
+function dianSetScope(v){ dianScope=v; rDian(); }
+function dianLista(){
+  const ym=`${ANIO}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
+  const base=Object.values(facAll()).filter(x=> x.estado!=="borrador" && x.estado!=="anulada");
+  const lista = dianScope==="mes"
+    ? base.filter(x=> x.tipo==="pension" ? x.mesKey===ym : ((x.fechaEmision||"").slice(0,7)===ym || !DIAN_FB[x.id]))
+    : base; // todo el año (muestra todas; destaca las pendientes)
+  return lista.sort((a,b)=> (a.nombre||"").localeCompare(b.nombre||"") || (a.tipo>b.tipo?1:a.tipo<b.tipo?-1:0) || ((a.mesKey||"zzz")<(b.mesKey||"zzz")?-1:1));
 }
 function dianTexto(x){ return `${x.nombre} | CC/NIT ${x.cc} | ${x.concepto} | ${fmt(x.valor)} (excluido de IVA)`; }
-function abrirDian(){ rDian(); ab("ov-dian"); }
+function abrirDian(){ dianScope="anio"; const s=g("dian-scope"); if(s)s.value="anio"; rDian(); ab("ov-dian"); }
 function rDian(){
-  const lista=dianMesLista(), done=lista.filter(x=>DIAN_FB[x.id]).length;
-  g("dian-prog").textContent=`✓ ${done} de ${lista.length} emitidas en la DIAN este mes`;
+  const lista=dianLista();
+  const pend=lista.filter(x=>!DIAN_FB[x.id]), pendMonto=pend.reduce((s,x)=>s+(x.valor||0),0);
+  g("dian-prog").innerHTML=`${dianScope==="anio"?"Año "+ANIO:"Este mes"}: <b style="color:#15803D">${lista.length-pend.length} ya facturadas</b> · <b style="color:#B91C1C">${pend.length} por facturar = ${fmt(pendMonto)}</b>`;
   const el=g("dian-lista");
-  if(!lista.length){ el.innerHTML='<div class="empty" style="padding:24px"><p>No hay facturas del mes para trasladar.</p></div>'; return; }
-  el.innerHTML=lista.map(x=>{ const d=!!DIAN_FB[x.id];
-    return `<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--gb);border-left:4px solid ${d?'#16A34A':'#CBD5E1'};border-radius:9px;padding:9px;margin-bottom:7px;${d?'background:#F0FDF4':''}">
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap"><input type="checkbox" ${d?'checked':''} onchange="toggleDian('${x.id}',this.checked)"> <span style="font-size:11px;font-weight:700;color:${d?'#15803D':'var(--ts)'}">${d?'En DIAN':'Pendiente'}</span></label>
-      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">${x.nombre}</div><div style="font-size:11px;color:var(--ts)">CC/NIT ${x.cc} · ${x.concepto} · <b>${fmt(x.valor)}</b></div></div>
-      <button class="ab a-ed" onclick="copiarDian('${x.id}')" title="Copiar datos">📋</button>
+  if(!lista.length){ el.innerHTML='<div class="empty" style="padding:24px"><p>No hay facturas para trasladar.</p></div>'; return; }
+  const byCc={};
+  lista.forEach(x=>{ (byCc[x.cc]=byCc[x.cc]||{nombre:x.nombre,items:[]}).items.push(x); });
+  el.innerHTML=Object.entries(byCc).map(([cc,grp])=>{
+    const p=grp.items.filter(x=>!DIAN_FB[x.id]).length;
+    return `<div style="border:1px solid var(--gb);border-radius:9px;margin-bottom:8px;overflow:hidden">
+      <div style="background:var(--gf);padding:7px 10px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${grp.nombre} <span style="color:var(--ts);font-weight:400">CC ${cc}</span></span><span style="color:${p>0?'#B91C1C':'#15803D'}">${p>0?p+' por facturar':'✓ completo'}</span></div>
+      ${grp.items.map(x=>{const d=!!DIAN_FB[x.id];return `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--gb);${d?'background:#F0FDF4':''}">
+        <input type="checkbox" ${d?'checked':''} onchange="toggleDian('${x.id}',this.checked)" title="Marcar como facturada en DIAN">
+        <div style="flex:1;min-width:0;font-size:12px">${x.concepto} · <b>${fmt(x.valor)}</b> ${d?'<span style="color:#15803D;font-size:10px">✓ en DIAN</span>':''}</div>
+        <button class="ab a-ed" onclick="copiarDian('${x.id}')" title="Copiar datos">📋</button>
+      </div>`;}).join("")}
     </div>`;
   }).join("");
 }
-function toggleDian(id,ch){ fbdb.ref(NFAC+"/dian/"+id).set(ch?hoy():null).then(()=>{ if(ch)toast("✅ Marcada en DIAN"); }).catch(e=>toast("❌ "+e.message)); }
+function toggleDian(id,ch){ fbdb.ref(NFAC+"/dian/"+id).set(ch?hoy():null).then(()=>{ if(ch)toast("✅ Marcada como facturada en DIAN"); }).catch(e=>toast("❌ "+e.message)); }
 function copiarDian(id){ const x=getFactura(id); if(!x)return; navigator.clipboard.writeText(dianTexto(x)).then(()=>toast("📋 Copiado")).catch(()=>toast("⚠ No se pudo copiar")); }
-function copiarDianTodo(){ const txt=dianMesLista().map(dianTexto).join("\n"); navigator.clipboard.writeText(txt).then(()=>toast("📋 Lista copiada")).catch(()=>toast("⚠ No se pudo copiar")); }
+function copiarDianTodo(){ const txt=dianLista().filter(x=>!DIAN_FB[x.id]).map(dianTexto).join("\n"); if(!txt){toast("No hay pendientes");return;} navigator.clipboard.writeText(txt).then(()=>toast("📋 Pendientes copiados")).catch(()=>toast("⚠ No se pudo copiar")); }
 
 // ═══════════ ABRIR MÓDULO ROTATIVO ═══════════
 function abrirRotativo(){
