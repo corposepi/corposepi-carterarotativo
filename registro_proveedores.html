@@ -125,10 +125,6 @@ function vistaForm(){
       <div class="hint">Si no está seguro, deje "NO declarante".</div>
     </div>
 
-    <details><summary>Valor del cobro (opcional)</summary>
-      <div class="ff" style="margin-top:8px"><label>Valor mensual aproximado</label><input id="f-valor" inputmode="numeric" placeholder="Ej. 2100000 (opcional)"></div>
-    </details>
-
     <button class="btn b-go" id="f-send" onclick="enviar()">✓ Enviar mis datos</button>
   </div>` + FOOTBRAND;
   g("admlink").onclick=()=>pedirPin();
@@ -151,7 +147,7 @@ function enviar(){
     tel, email:val("f-email"),
     tipo:g("f-tipo").value,
     noDeclarante: document.querySelector('input[name=dec]:checked').value==="no",
-    valorAprox: parseInt((val("f-valor")||"").replace(/\D/g,""))||0,
+    valorAprox: 0,
     creado: Date.now(), origen:"autoregistro"
   };
   g("f-send").disabled=true; g("f-send").textContent="Enviando…";
