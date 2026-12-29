@@ -109,7 +109,6 @@ function render(){
       <div class="sigwrap"><canvas id="sig" class="sigbox"></canvas><div class="sig-ph" id="sig-ph">firme aquí</div></div>
       <div style="text-align:right;margin-top:5px"><button class="btn b-alt" onclick="limpiarFirma()">↻ Limpiar firma</button></div>
     </div>
-    ${(t.tipo||"").toLowerCase().includes("servicio")?`<label class="chk"><input type="checkbox" id="f-ss"> Declaro que estoy afiliado(a) a seguridad social como trabajador(a) independiente.</label>`:""}
     <label class="chk"><input type="checkbox" id="f-ok" onchange="chkFirmar()"> Declaro que la información de esta cuenta de cobro es correcta y la firmo de forma voluntaria.</label>
     <button class="btn b-go" id="firmar" onclick="firmar()" disabled>✍️ Firmar y enviar</button>
     <p class="aviso" style="text-align:center;margin-top:8px">Al firmar, CORPOSEPI® podrá usar este documento como soporte contable.</p>`;
