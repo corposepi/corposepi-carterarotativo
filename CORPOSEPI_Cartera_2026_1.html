@@ -971,7 +971,8 @@ tr:hover td{background:#f7faff}
       <div class="ff"><label>Celular (para el link)</label><input id="cc-tel" placeholder="300..."></div>
     </div>
     <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:8px 0;color:var(--tx)"><input type="checkbox" id="cc-nodec" checked style="margin-top:2px;width:17px;height:17px"> El tercero es <b>NO declarante de renta</b> (agrega la declaración jurada en la cuenta de cobro)</label>
-    <div class="ff"><label>Concepto</label><input id="cc-concepto" placeholder="Ej: Clases de inglés, arriendo, materiales…"></div>
+    <div class="ff"><label>Concepto (resumen)</label><input id="cc-concepto" placeholder="Ej: Prestación de servicios audiovisuales"></div>
+    <div class="ff"><label>Detalle del servicio <span style="color:var(--ts);font-weight:400">· ¿qué realizó exactamente?</span></label><textarea id="cc-detalle" rows="2" placeholder="Ej: Desarrollo de cortometrajes, doblaje de películas y creación de videos" style="width:100%;resize:vertical;font-family:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--bd);border-radius:9px;box-sizing:border-box"></textarea></div>
     <div class="fg c2">
       <div class="ff"><label>Periodo</label><input id="cc-periodo" placeholder="Ej: Noviembre 2026"></div>
       <div class="ff"><label>Valor</label><input id="cc-valor" type="number" placeholder="$0"></div>
@@ -2814,7 +2815,7 @@ let CUENTAS={}, EGR_CFG={}, TERCEROS={}; const EGRN='rotativo_v1/egresos_cfg';
 function ccLink(id){ const base=location.origin+location.pathname.replace(/[^/]*$/,""); return base+"cuenta_cobro.html?id="+id; }
 function abrirCC(){
   g("cc-tit").textContent="➕ Nueva cuenta de cobro";
-  ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-periodo","cc-valor","cc-dir"].forEach(x=>g(x).value="");
+  ["cc-nom","cc-doc","cc-tel","cc-concepto","cc-detalle","cc-periodo","cc-valor","cc-dir"].forEach(x=>g(x).value="");
   g("cc-tipodoc").value="CC"; g("cc-tipo").value="Servicios por horas/días"; g("cc-nodec").checked=true;
   const seen=ccTercerosMap();
   g("cc-terceros").innerHTML=Object.values(seen).map(t=>`<option value="${(t.nombre||'').replace(/"/g,'&quot;')}">`).join("");
@@ -2824,13 +2825,13 @@ function abrirCC(){
 function ccAutollenar(){
   const nom=(g("cc-nom").value||"").trim().toLowerCase(), seen=window._ccTerceros||{};
   const t=Object.values(seen).find(x=>(x.nombre||"").toLowerCase()===nom);
-  if(t){ g("cc-doc").value=t.doc||""; g("cc-tipodoc").value=tdCorto(t.tipoDoc); g("cc-tipo").value=t.tipo||"Servicios por horas/días"; g("cc-tel").value=t.tel||""; if(t.direccion)g("cc-dir").value=t.direccion; if(typeof t.noDeclarante==="boolean")g("cc-nodec").checked=t.noDeclarante; }
+  if(t){ g("cc-doc").value=t.doc||""; g("cc-tipodoc").value=tdCorto(t.tipoDoc); g("cc-tipo").value=t.tipo||"Servicios por horas/días"; g("cc-tel").value=t.tel||""; if(t.direccion)g("cc-dir").value=t.direccion; if(typeof t.noDeclarante==="boolean")g("cc-nodec").checked=t.noDeclarante; if(t.profesion&&!g("cc-detalle").value)g("cc-detalle").value=t.profesion; }
 }
 // ── Registro de proveedores / terceros ──
 function tdCorto(t){ t=(""+(t||"")).toUpperCase(); if(t.includes("NIT")||t.startsWith("31"))return"NIT"; if(t.includes("EXTRANJER")||t.startsWith("22")||t==="CE")return"CE"; return"CC"; }
 function ccTercerosMap(){
   const seen={};
-  Object.values(TERCEROS||{}).forEach(t=>{ if(t&&t.doc) seen[t.doc]={nombre:t.nombre,doc:t.doc,tipoDoc:t.tipoDoc,tipo:t.tipo,tel:t.tel,direccion:t.direccion,noDeclarante:t.noDeclarante}; });
+  Object.values(TERCEROS||{}).forEach(t=>{ if(t&&t.doc) seen[t.doc]={nombre:t.nombre,doc:t.doc,tipoDoc:t.tipoDoc,tipo:t.tipo,tel:t.tel,direccion:t.direccion,noDeclarante:t.noDeclarante,profesion:t.profesion}; });
   Object.values(CUENTAS||{}).forEach(cc=>{ const t=cc.tercero||{}; if(t.doc&&!seen[t.doc]) seen[t.doc]={nombre:t.nombre,doc:t.doc,tipoDoc:t.tipoDoc,tipo:t.tipo,tel:t.tel,direccion:t.direccion,noDeclarante:cc.noDeclarante}; });
   return seen;
 }
@@ -2893,7 +2894,7 @@ function guardarCC(){
   const seq=parseInt(EGR_CFG.consecutivo)||1, numero=`CC-${String(seq).padStart(4,"0")}`, id="cc_"+Date.now();
   const c={numero, numSeq:seq, estado:"enviada", fecha:hoy(),
     tercero:{nombre:nom, tipoDoc:g("cc-tipodoc").value, doc, tipo:g("cc-tipo").value, tel:(g("cc-tel").value||"").trim(), direccion:(g("cc-dir").value||"").trim()},
-    concepto, periodo:(g("cc-periodo").value||"").trim(), total:valor, tipoSoporte:"documento_soporte", noDeclarante:!!g("cc-nodec").checked};
+    concepto, detalle:(g("cc-detalle").value||"").trim(), periodo:(g("cc-periodo").value||"").trim(), total:valor, tipoSoporte:"documento_soporte", noDeclarante:!!g("cc-nodec").checked};
   const updates={}; updates["cuentas_cobro/"+id]=c; updates[EGRN+"/consecutivo"]=seq+1;
   fbdb.ref().update(updates).then(()=>{ toast("✅ Cuenta de cobro "+numero+" creada"); c2("ov-cc"); enviarCCLink(id,c); }).catch(e=>toast("❌ "+e.message));
 }
@@ -2930,6 +2931,7 @@ function docCCPrint(c){
       <div style="text-align:center;font-size:22px;font-weight:800;color:var(--az);margin:8px 0">${fmt(c.total)}</div>
       <div style="text-align:center;font-size:12px;color:#475569;font-style:italic">${numLetras(c.total)}</div>
       <div style="margin-top:10px">Por concepto de <b>${c.concepto||""}</b>${c.periodo?` — ${c.periodo}`:""}.</div>
+      ${c.detalle?`<div style="margin-top:6px;font-size:12.5px;color:#334155"><b>Detalle del servicio:</b> ${(""+c.detalle).replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div>`:""}
     </div>
     ${c.noDeclarante?`<div style="font-size:11.5px;color:#475569;background:var(--gf);border-radius:8px;padding:9px 11px;margin:8px 0">Manifiesto bajo la gravedad de juramento que <b>NO soy declarante de renta</b>. Así mismo, declaro que no se tomarán costos o deducciones asociados a dichas rentas con esta cuenta de cobro.</div>`:""}
     <div style="margin-top:20px">${(c.estado==="firmada"&&c.firma)?`Cordialmente,<br><img src="${c.firma.img}" style="max-width:220px;border-bottom:2px solid var(--tx);margin-top:4px"><div style="font-size:12px;margin-top:3px"><b>${(c.firma.nombre||"").toUpperCase()}</b><br>${t.tipoDoc||"CC"} ${c.firma.doc||t.doc||""}${t.tel?` · Cel: ${t.tel}`:""}<br>${((c.firma&&c.firma.direccion)||t.direccion)?`Dirección: ${(c.firma&&c.firma.direccion)||t.direccion}<br>`:""}Firmado ${fFecha(c.firma.fecha)}</div>`:`<div style="color:#B91C1C;font-weight:700">⏳ Pendiente de firma del tercero</div>`}</div>
